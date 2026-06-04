@@ -1,20 +1,87 @@
 package com.example.blueroomv1
 
+import android.app.AppOpsManager
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+
+        // Margenes
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
+        }
+
+        // Verificamos el permiso especial de estadísticas de uso
+        if (tienePermisoDeUso()) {
+            ejecutarPipelineBackend()
+        } else {
+            // Si no tiene el permiso, le avisamos y lo mandamos a los Ajustes de Android
+            Toast.makeText(this, "Por favor, activa el acceso de uso para BlueMoom", Toast.LENGTH_LONG).show()
+            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            startActivity(intent)
+        }
+    }
+
+    /**
+     * Funcion para verificar si el usuario ya otorgó el permiso PACKAGE_USAGE_STATS
+     */
+    private fun tienePermisoDeUso(): Boolean {
+        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = appOps.noteOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    /**
+     * (Recupera datos, los clasifica y crea el documento JSON)
+     */
+    private fun ejecutarPipelineBackend() {
+        try {
+            // 1. Obtener la recolección del teléfono
+            val gestorUso = GestorUso(this)
+            val usoCrudo = gestorUso.obtenerUsoAppsDelDia()
+
+            // 2. Clasificar los datos (Redes, Entretenimiento, Otros)
+            val clasificador = ClasificadorApps(this)
+            val appsEtiquetadas = clasificador.clasificarListaApps(usoCrudo, System.currentTimeMillis())
+
+            // 3. Crear el documento JSON titulado con la fecha de hoy
+            val manejadorJson = ManejadorJsonDiario(this)
+            manejadorJson.guardarReporteDelDia(appsEtiquetadas)
+
+            Toast.makeText(this, "¡Documento JSON diario creado con éxito!", Toast.LENGTH_SHORT).show()
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(this, "Error en el backend: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Si el usuario sale a Ajustes a activar el permiso y regresa a la app,
+     * este metodo lo detecta de inmediato y procesa los datos sin tener que reiniciar la app.
+     */
+    override fun onResume() {
+        super.onResume()
+        if (tienePermisoDeUso()) {
+            ejecutarPipelineBackend()
         }
     }
 }
