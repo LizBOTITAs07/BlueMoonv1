@@ -6,7 +6,7 @@ import android.os.Build
 import java.util.Calendar
 
 // Clase de datos temporal para transferir la información cruda
-datainit class DatosUsoCrudo(
+data class DatosUsoCrudo(
     val nombrePaquete: String,
     val tiempoEnPrimerPlano: Long
 )
