@@ -66,7 +66,59 @@ class MainActivity : AppCompatActivity() {
             val manejadorJson = ManejadorJsonDiario(this)
             manejadorJson.guardarReporteDelDia(appsEtiquetadas)
 
+            // 4. NUEVO: Crear el reporte de promedios consolidado
+            manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
+
+
+            // === INICIO DE BLOQUE EMERGENTE: BORRAR DESPUÉS DE LA MINUTA ===
+            // Formateamos la fecha de hoy para poder leer el archivo exacto que se acaba de guardar
+            val fechaHoyTexto = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+            val resumenHoy = manejadorJson.leerReporteConsolidadoPorFecha(fechaHoyTexto)
+
+            if (resumenHoy != null) {
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Validación de Backend (Minuta)")
+                    .setMessage(
+                        "¡Archivos JSON creados con éxito!\n\n" +
+                                "• Total de apps en el JSON: ${resumenHoy["totalApps"]}\n" +
+                                "• Promedio calculado: ${String.format("%.2f", resumenHoy["promedioHoras"])} horas/app\n" +
+                                "• Tiempo de uso total: ${resumenHoy["tiempoTotalMs"]} ms\n\n" +
+                                "Ruta: /data/user/0/$packageName/files/reportes_diarios/"
+                    )
+                    .setPositiveButton("Copiar Evidencia", null)
+                    .show()
+            }
+            // === FIN DE BLOQUE EMERGENTE: BORRAR DESPUÉS DE LA MINUTA ===
+
+
             Toast.makeText(this, "¡Documento JSON diario creado con éxito!", Toast.LENGTH_SHORT).show()
+            // ... (Código anterior de tu MainActivity dentro del try { ... })
+
+            val manejadorJson = ManejadorJsonDiario(this)
+            manejadorJson.guardarReporteDelDia(appsEtiquetadas)
+            manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
+
+// ==========================================
+// NUEVO: PROCESADOR SEMANAL AUTOMÁTICO
+// ==========================================
+            val analizadorSemanal = AnalizadorSemanal(this)
+
+            if (analizadorSemanal.esLunesHoy()) {
+                val jsonSemanalFormat = analizadorSemanal.procesarReporteSemanal()
+
+                if (jsonSemanalFormat != null) {
+                    // Log para tu Minuta Técnica de los lunes
+                    android.util.Log.d("BLUEROOM_SEMANAL", "¡Es Lunes! Reporte semanal calculado:\n$jsonSemanalFormat")
+
+                    // Guardamos el reporte final de la semana en la memoria
+                    val archivoSemanal = File(filesDir, "reportes_diarios/REPORTE_SEMANAL.json")
+                    archivoSemanal.writeText(jsonSemanalFormat)
+                }
+            } else {
+                android.util.Log.d("BLUEROOM_SEMANAL", "Hoy no es lunes, se omite el procesamiento semanal.")
+            }
+
+// ... (Continúa tu Toast de éxito normal)
 
         } catch (e: Exception) {
             e.printStackTrace()

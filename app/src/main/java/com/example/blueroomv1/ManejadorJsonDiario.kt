@@ -30,6 +30,9 @@ class ManejadorJsonDiario(private val context: Context) {
     fun guardarReporteDelDia(listaApps: List<Aplicacion>) {
         val jsonArrayApps = JSONArray()
 
+        // IMPRESIÓN PARA MINUTA: Encabezado con el gran total de apps detectadas
+        android.util.Log.d("BLUEROOM_MINUTA", "=== REPORTE DE APLICACIONES TOTALES DETECTADAS: ${listaApps.size} apps ===")
+
         // Agrupamos los datos de cada aplicación dentro del JSON
         for (app in listaApps) {
             val jsonApp = JSONObject().apply {
@@ -38,15 +41,22 @@ class ManejadorJsonDiario(private val context: Context) {
                 put("idCategoria", app.idCategoria)
             }
             jsonArrayApps.put(jsonApp)
+
+            // IMPRESIÓN PARA MINUTA: Listado individual traduciendo milisegundos a minutos
+            val minutosUso = app.tiempoDeUso / (1000 * 60)
+            android.util.Log.d("BLUEROOM_MINUTA", "App: ${app.nombreApp} | Uso: $minutosUso min | Categoría ID: ${app.idCategoria}")
         }
 
-        // El título del documento es la fecha actual: "2026-06-03.json"
         val nombreArchivo = "${obtenerFechaActualTexto()}.json"
         val archivoDestino = File(carpetaReportes, nombreArchivo)
 
         try {
             archivoDestino.writeText(jsonArrayApps.toString())
-            println("BLUEROOM: Guardado con éxito en $nombreArchivo")
+
+            // IMPRESIÓN PARA MINUTA: Muestra el JSON detallado estructurado en la consola
+            android.util.Log.d("BLUEROOM_MINUTA", "Contenido JSON Detallado ($nombreArchivo):\n${jsonArrayApps.toString(2)}")
+            android.util.Log.d("BLUEROOM_MINUTA", "==================================================================")
+
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -54,7 +64,7 @@ class ManejadorJsonDiario(private val context: Context) {
 
     /**
      * 2. LEER DOCUMENTO JSON DE UNA FECHA ESPECÍFICA
-     * El frontend te puede pedir una fecha (ej: "2026-06-03") y este método le devuelve los datos.
+     * El frontend te puede pedir una fecha (ej: "2026-06-05") y este método le devuelve los datos.
      */
     fun leerReportePorFecha(fechaFormatKey: String): List<Aplicacion> {
         val listaApps = mutableListOf<Aplicacion>()
@@ -83,5 +93,81 @@ class ManejadorJsonDiario(private val context: Context) {
         }
 
         return listaApps
+    }
+
+    /**
+     * 3. NUEVO: CREAR REPORTE DIARIO CON CONSOLIDADO Y PROMEDIOS
+     * Toma la lista de apps del día, realiza los promedios matemáticos y guarda el JSON resumen.
+     */
+    fun crearReporteDiarioConsolidado(listaApps: List<Aplicacion>) {
+        val totalApps = listaApps.size
+
+        if (totalApps == 0) {
+            guardarJsonConsolidado(0, 0L, 0.0)
+            return
+        }
+
+        // A. Sumar el tiempo acumulado de todas las apps
+        var sumaTiempoMilisegundos: Long = 0L
+        for (app in listaApps) {
+            sumaTiempoMilisegundos += app.tiempoDeUso
+        }
+
+        // B. Calcular el promedio de uso por app en formato HORAS
+        val tiempoTotalEnHoras = sumaTiempoMilisegundos.toDouble() / (1000.0 * 60.0 * 60.0)
+        val promedioHoras = tiempoTotalEnHoras / totalApps
+
+        // C. Generar y almacenar el documento JSON resumen
+        guardarJsonConsolidado(totalApps, sumaTiempoMilisegundos, promedioHoras)
+    }
+
+    /**
+     * Helper secundario para formatear y guardar el archivo consolidado
+     */
+    private fun guardarJsonConsolidado(totalApps: Int, tiempoTotal: Long, promedio: Double) {
+        val fechaHoy = obtenerFechaActualTexto()
+
+        val jsonReporte = JSONObject().apply {
+            put("fecha", fechaHoy)
+            put("totalAppsRegistradas", totalApps)
+            put("tiempoTotalMilisegundos", tiempoTotal)
+            put("promedioHorasPorApp", promedio)
+        }
+
+        val nombreArchivo = "reporteDiario($fechaHoy).json"
+        val archivoDestino = File(carpetaReportes, nombreArchivo)
+
+        try {
+            archivoDestino.writeText(jsonReporte.toString())
+
+            // IMPRESIÓN PARA MINUTA: Envía a consola el resumen formateado
+            android.util.Log.d("BLUEROOM_MINUTA", "Contenido Consolidado ($nombreArchivo):\n${jsonReporte.toString(2)}")
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 4. NUEVO: LEER REPORTE CONSOLIDADO DE PROMEDIOS
+     * Extrae los datos guardados del reporte resumen y se los entrega al MainActivity en un mapa.
+     */
+    fun leerReporteConsolidadoPorFecha(fechaFormatKey: String): Map<String, Any>? {
+        val archivo = File(carpetaReportes, "reporteDiario($fechaFormatKey).json")
+
+        if (!archivo.exists()) return null
+
+        return try {
+            val json = JSONObject(archivo.readText())
+            mapOf(
+                "fecha" to json.getString("fecha"),
+                "totalApps" to json.getInt("totalAppsRegistradas"),
+                "tiempoTotalMs" to json.getLong("tiempoTotalMilisegundos"),
+                "promedioHoras" to json.getDouble("promedioHorasPorApp")
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 }
