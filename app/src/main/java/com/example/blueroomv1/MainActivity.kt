@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -70,33 +71,14 @@ class MainActivity : AppCompatActivity() {
             manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
 
 
-            // === INICIO DE BLOQUE EMERGENTE: BORRAR DESPUÉS DE LA MINUTA ===
-            // Formateamos la fecha de hoy para poder leer el archivo exacto que se acaba de guardar
-            val fechaHoyTexto = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
-            val resumenHoy = manejadorJson.leerReporteConsolidadoPorFecha(fechaHoyTexto)
-
-            if (resumenHoy != null) {
-                androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Validación de Backend (Minuta)")
-                    .setMessage(
-                        "¡Archivos JSON creados con éxito!\n\n" +
-                                "• Total de apps en el JSON: ${resumenHoy["totalApps"]}\n" +
-                                "• Promedio calculado: ${String.format("%.2f", resumenHoy["promedioHoras"])} horas/app\n" +
-                                "• Tiempo de uso total: ${resumenHoy["tiempoTotalMs"]} ms\n\n" +
-                                "Ruta: /data/user/0/$packageName/files/reportes_diarios/"
-                    )
-                    .setPositiveButton("Copiar Evidencia", null)
-                    .show()
-            }
-            // === FIN DE BLOQUE EMERGENTE: BORRAR DESPUÉS DE LA MINUTA ===
 
 
             Toast.makeText(this, "¡Documento JSON diario creado con éxito!", Toast.LENGTH_SHORT).show()
-            // ... (Código anterior de tu MainActivity dentro del try { ... })
 
-            val manejadorJson = ManejadorJsonDiario(this)
-            manejadorJson.guardarReporteDelDia(appsEtiquetadas)
-            manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
+
+            val manejadorJson2 = ManejadorJsonDiario(this)
+            manejadorJson2.guardarReporteDelDia(appsEtiquetadas)
+            manejadorJson2.crearReporteDiarioConsolidado(appsEtiquetadas)
 
 // ==========================================
 // NUEVO: PROCESADOR SEMANAL AUTOMÁTICO
