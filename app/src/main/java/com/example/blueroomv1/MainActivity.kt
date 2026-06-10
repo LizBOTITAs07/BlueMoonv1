@@ -49,7 +49,25 @@ class MainActivity : AppCompatActivity() {
         )
         return mode == AppOpsManager.MODE_ALLOWED
     }
+    //FUNCION PARA verificar si hay permisos para poner una pantalla
+    private fun tienePermisoOverlay():Boolean{
+        return if (android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.M){
+            android.provider.Settings.canDrawOverlays(this)
+        }
+        else{
+            true
+        }
+    }
 
+    fun solicitarPermisoOverlay(){
+        if (!tienePermisoOverlay()){
+            val intent=Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
     /**
      * (Recupera datos, los clasifica y crea el documento JSON)
      */
@@ -67,7 +85,7 @@ class MainActivity : AppCompatActivity() {
             val manejadorJson = ManejadorJsonDiario(this)
             manejadorJson.guardarReporteDelDia(appsEtiquetadas)
 
-            // 4. NUEVO: Crear el reporte de promedios consolidado
+            // 4. Crear el reporte de promedios consolidado
             manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
 
 
@@ -80,9 +98,23 @@ class MainActivity : AppCompatActivity() {
             manejadorJson2.guardarReporteDelDia(appsEtiquetadas)
             manejadorJson2.crearReporteDiarioConsolidado(appsEtiquetadas)
 
-// ==========================================
-// NUEVO: PROCESADOR SEMANAL AUTOMÁTICO
-// ==========================================
+            if (!tienePermisoOverlay()){
+                Toast.makeText(this,"Se requiere permiso de pantalla flotante",Toast.LENGTH_SHORT).show()
+                solicitarPermisoOverlay()
+            }
+            else{
+                val intentServicio=Intent(this, ServicioMonitoreoBloqueo::class.java)
+                if (android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.O){
+                    startForegroundService(intentServicio)
+                }else{
+                    startService(intentServicio)
+                }
+                val evaluador =EvaluadorBloqueo(this)
+                evaluador.analizarTiemposYBloquear(appsEtiquetadas)
+            }
+
+
+            //PROCESADOR SEMANAL
             val analizadorSemanal = AnalizadorSemanal(this)
 
             if (analizadorSemanal.esLunesHoy()) {
@@ -100,7 +132,7 @@ class MainActivity : AppCompatActivity() {
                 android.util.Log.d("BLUEROOM_SEMANAL", "Hoy no es lunes, se omite el procesamiento semanal.")
             }
 
-// ... (Continúa tu Toast de éxito normal)
+
 
         } catch (e: Exception) {
             e.printStackTrace()

@@ -96,7 +96,7 @@ class ManejadorJsonDiario(private val context: Context) {
     }
 
     /**
-     * 3. NUEVO: CREAR REPORTE DIARIO CON CONSOLIDADO Y PROMEDIOS
+     * 3. CREAR REPORTE DIARIO CON CONSOLIDADO Y PROMEDIOS
      * Toma la lista de apps del día, realiza los promedios matemáticos y guarda el JSON resumen.
      */
     fun crearReporteDiarioConsolidado(listaApps: List<Aplicacion>) {
