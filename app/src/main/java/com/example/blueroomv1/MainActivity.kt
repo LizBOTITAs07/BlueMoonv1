@@ -41,6 +41,11 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             startActivity(intent)
         }
+        val btnIrAEventos = findViewById<android.widget.Button>(R.id.btnIrAEventos)
+        btnIrAEventos.setOnClickListener {
+            val intentEventos = Intent(this, EventosActivity::class.java)
+            startActivity(intentEventos)
+        }
     }
 
     /**
