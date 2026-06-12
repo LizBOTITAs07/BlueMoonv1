@@ -12,6 +12,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
 
+//Imports de las graficas
+import com.github.mikephil.charting.charts.PieChart
+import com.github.mikephil.charting.data.PieData
+import com.github.mikephil.charting.data.PieDataSet
+import com.github.mikephil.charting.data.PieEntry
+
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             // 2. Clasificar los datos (Redes, Entretenimiento, Otros)
             val clasificador = ClasificadorApps(this)
             val appsEtiquetadas = clasificador.clasificarListaApps(usoCrudo, System.currentTimeMillis())
+            mostrarGraficaDiaria(appsEtiquetadas)
 
             // 3. Crear el documento JSON titulado con la fecha de hoy
             val manejadorJson = ManejadorJsonDiario(this)
@@ -149,5 +156,84 @@ class MainActivity : AppCompatActivity() {
         if (tienePermisoDeUso()) {
             ejecutarPipelineBackend()
         }
+    }
+
+    private fun mostrarGraficaDiaria(listaApps: List<Aplicacion>) {
+
+        var tiempoRedes = 0L
+        var tiempoEntretenimiento = 0L
+        var tiempoProductividad = 0L
+        var tiempoOtros = 0L
+
+        for (app in listaApps) {
+
+            when (app.idCategoria) {
+
+                ClasificadorApps.CATEGORIA_REDES_SOCIALES ->
+                    tiempoRedes += app.tiempoDeUso
+
+                ClasificadorApps.CATEGORIA_ENTRETENIMIENTO ->
+                    tiempoEntretenimiento += app.tiempoDeUso
+
+                ClasificadorApps.CATEGORIA_PRODUCTIVIDAD ->
+                    tiempoProductividad += app.tiempoDeUso
+
+                else ->
+                    tiempoOtros += app.tiempoDeUso
+            }
+        }
+
+        val entradas = arrayListOf<PieEntry>()
+
+        if (tiempoRedes > 0)
+            entradas.add(
+                PieEntry(
+                    (tiempoRedes / 3600000f),
+                    "Redes"
+                )
+            )
+
+        if (tiempoEntretenimiento > 0)
+            entradas.add(
+                PieEntry(
+                    (tiempoEntretenimiento / 3600000f),
+                    "Entretenimiento"
+                )
+            )
+
+        if (tiempoProductividad > 0)
+            entradas.add(
+                PieEntry(
+                    (tiempoProductividad / 3600000f),
+                    "Productividad"
+                )
+            )
+
+        if (tiempoOtros > 0)
+            entradas.add(
+                PieEntry(
+                    (tiempoOtros / 3600000f),
+                    "Otros"
+                )
+            )
+
+        val dataSet = PieDataSet(
+            entradas,
+            "Uso por categoría"
+        )
+
+        val data = PieData(dataSet)
+
+        val pieChart = findViewById<PieChart>(R.id.pieChart)
+
+        pieChart.data = data
+
+        pieChart.description.isEnabled = false
+
+        pieChart.centerText = "Uso Diario"
+
+        pieChart.animateY(1000)
+
+        pieChart.invalidate()
     }
 }
