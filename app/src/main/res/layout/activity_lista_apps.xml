@@ -14,11 +14,21 @@
             android:id="@+id/tvTituloLista"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Reporte de Uso de Aplicaciones"
+            android:text="Mis Aplicaciones"
             android:textSize="22sp"
             android:textStyle="bold"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="20dp"/>
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Toca una aplicación para configurar su temporizador de límite de tiempo."
+            android:textSize="14sp"
+            android:textColor="#666666"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="20dp"
+            android:gravity="center"/>
 
         <LinearLayout
             android:id="@+id/contenedorListaApps"

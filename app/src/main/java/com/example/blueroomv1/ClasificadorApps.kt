@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 // Estructura final del objeto que requiere tu Blueroom para guardarse en el JSON
 data class Aplicacion(
     val nombreApp: String,
+    val packageName: String,
     val tiempoDeUso: Long,
     val fecha: Long, // Se conserva por estructura, aunque en el JSON el título es la fecha
     val idCategoria: Int
@@ -40,6 +41,7 @@ class ClasificadorApps(private val context: Context) {
             // 3. Crear el objeto Aplicacion definitivo
             val appProcesada = Aplicacion(
                 nombreApp = nombreLegible,
+                packageName = itemCrudo.nombrePaquete,
                 tiempoDeUso = itemCrudo.tiempoEnPrimerPlano,
                 fecha = timestampFecha,
                 idCategoria = categoriaAsignada

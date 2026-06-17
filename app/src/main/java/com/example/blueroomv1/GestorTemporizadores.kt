@@ -20,10 +20,9 @@ class GestorTemporizadores(context: Context) {
     }
 
     /**
-     * Guarda el límite de una app convirtiendo las horas y minutos a MILISEGUNDOS
-     * para que sea directo comparar con el tiempo de uso real.
+     *  Ahora explícitamente se llama guardarLimiteDeTiempo y recibe packageNameApp
      */
-    fun guardarLimiteApp(nombreApp: String, horas: Int, minutos: Int): Boolean {
+    fun guardarLimiteDeTiempo(packageNameApp: String, horas: Int, minutos: Int): Boolean {
         if (!validarTiempo(horas, minutos)) return false
 
         // Convertir todo a milisegundos
@@ -32,19 +31,18 @@ class GestorTemporizadores(context: Context) {
         // Leer JSON existente o crear uno nuevo
         val json = if (archivoLimites.exists()) JSONObject(archivoLimites.readText()) else JSONObject()
 
-        // Guardamos o actualizamos la app
-        json.put(nombreApp, tiempoLimiteMs)
+        // Guardamos o actualizamos usando el paquete de la app como clave
+        json.put(packageNameApp, tiempoLimiteMs)
         archivoLimites.writeText(json.toString())
         return true
     }
 
     /**
-     * Devuelve el límite guardado de una app en milisegundos.
-     * Si no tiene límite, devuelve -1.
+     * Devuelve el límite de la app usando su paquete de forma segura
      */
-    fun obtenerLimiteAppMs(nombreApp: String): Long {
+    fun obtenerLimiteAppMs(packageNameApp: String): Long {
         if (!archivoLimites.exists()) return -1L
         val json = JSONObject(archivoLimites.readText())
-        return if (json.has(nombreApp)) json.getLong(nombreApp) else -1L
+        return if (json.has(packageNameApp)) json.getLong(packageNameApp) else -1L
     }
 }

@@ -50,7 +50,7 @@
         android:id="@+id/btnGuardarEvento"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Guardar Evento en JSON"
+        android:text="Guardar Evento:)"
         android:layout_marginBottom="16dp"/>
 
     <Button

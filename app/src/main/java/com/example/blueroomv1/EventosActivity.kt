@@ -1,6 +1,10 @@
 package com.example.blueroomv1
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -47,7 +51,10 @@ class EventosActivity : AppCompatActivity() {
             val exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
 
             if (exito) {
-                Toast.makeText(this, "¡Evento agregado!", Toast.LENGTH_LONG).show()
+                // Programamos la alarma de fondo
+                programarAlarmaDeEvento(fechaInput, horaInput, nombreInput, descripcionInput)
+
+                Toast.makeText(this, "¡Evento agregado y notificación programada!", Toast.LENGTH_LONG).show()
                 etNombre.text.clear()
                 etHora.text.clear()
                 etDescripcion.text.clear()
@@ -56,10 +63,73 @@ class EventosActivity : AppCompatActivity() {
             }
         }
 
-        // LÓGICA DE NAVEGACIÓN: Cambia a la pantalla secundaria usando un Intent
+        // LÓGICA DE NAVEGACIÓN: Cambia a la pantalla de lista de apps
         btnIrAListaApps.setOnClickListener {
             val intent = Intent(this, ListaAppsActivity::class.java)
             startActivity(intent)
+        }
+    }
+
+    private fun programarAlarmaDeEvento(fecha: String, hora: String, nombre: String, descripcion: String) {
+        try {
+            val formatoCompleto = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            val fechaDestino: Date? = formatoCompleto.parse("$fecha $hora")
+
+            if (fechaDestino != null) {
+                val tiempoMilisegundos = fechaDestino.time
+
+                if (tiempoMilisegundos < System.currentTimeMillis()) {
+                    return
+                }
+
+                val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+                // CONTROL DE SEGURIDAD (Android 13/14+): Comprobar si tenemos permiso para alarmas exactas
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (!alarmManager.canScheduleExactAlarms()) {
+                        // Si no lo tiene, mandamos una advertencia sutil y programamos una alarma normal (inexacta) como salvavidas
+                        val intentInexacto = Intent(this, ReceptorNotificacionEvento::class.java).apply {
+                            putExtra("NOMBRE_EVENTO", nombre)
+                            putExtra("DESCRIPCION_EVENTO", descripcion)
+                        }
+                        val pendingInexacto = PendingIntent.getBroadcast(
+                            this, tiempoMilisegundos.toInt(), intentInexacto,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        alarmManager.set(AlarmManager.RTC_WAKEUP, tiempoMilisegundos, pendingInexacto)
+                        return
+                    }
+                }
+
+                val intent = Intent(this, ReceptorNotificacionEvento::class.java).apply {
+                    putExtra("NOMBRE_EVENTO", nombre)
+                    putExtra("DESCRIPCION_EVENTO", descripcion)
+                }
+
+                val pendingIntent = PendingIntent.getBroadcast(
+                    this,
+                    tiempoMilisegundos.toInt(),
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
+                // Programación exacta según la versión de Android
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        tiempoMilisegundos,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setExact(
+                        AlarmManager.RTC_WAKEUP,
+                        tiempoMilisegundos,
+                        pendingIntent
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 }

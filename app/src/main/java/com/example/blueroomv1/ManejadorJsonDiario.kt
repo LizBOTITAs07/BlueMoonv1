@@ -79,9 +79,11 @@ class ManejadorJsonDiario(private val context: Context) {
 
             for (i in 0 until jsonArray.length()) {
                 val jsonObjeto = jsonArray.getJSONObject(i)
+                val nombrePaquete = if (jsonObjeto.has("packageName")) jsonObjeto.getString("packageName") else jsonObjeto.getString("nombreApp")
 
                 val app = Aplicacion(
                     nombreApp = jsonObjeto.getString("nombreApp"),
+                    packageName = nombrePaquete,
                     tiempoDeUso = jsonObjeto.getLong("tiempoDeUso"),
                     fecha = 0L, // Ya no dependes de este Long porque el nombre del archivo es la fecha
                     idCategoria = jsonObjeto.getInt("idCategoria")
