@@ -53,11 +53,6 @@
         android:text="Guardar Evento:)"
         android:layout_marginBottom="16dp"/>
 
-    <Button
-        android:id="@+id/btnIrAListaApps"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text=" Ver Apps Usadas Hoy. :v"
-        android:backgroundTint="#4CAF50"/>
+
 
 </LinearLayout>

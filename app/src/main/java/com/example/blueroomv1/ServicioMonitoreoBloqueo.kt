@@ -8,23 +8,31 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
-import java.io.File
-import com.example.blueroomv1.Aplicacion
-import java.util.Calendar
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ServicioMonitoreoBloqueo : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var gestorTemporizadores: GestorTemporizadores
-    private lateinit var gestorUso: GestorUso
+    private val INTERVALO_REVISION = 2000L // Bajamos a 2 segundos para mayor velocidad de respuesta
 
-    // Intervalo de revisión en segundo plano: Cada 3 segundos (3000 ms)
-    private val INTERVALO_REVISION = 3000L
+    // Variables para el control de la ventana flotante (Overlay)
+    private var windowManager: WindowManager? = null
+    private var vistaBloqueoFlotante: View? = null
+    private var appBloqueadaActual: String? = null
 
     private val runnableMonitoreo = object : Runnable {
         override fun run() {
@@ -36,67 +44,122 @@ class ServicioMonitoreoBloqueo : Service() {
     override fun onCreate() {
         super.onCreate()
         gestorTemporizadores = GestorTemporizadores(this)
-        gestorUso = GestorUso(this)
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
-        // Android exige mostrar una notificación persistente para servicios de fondo
         startForeground(101, crearNotificacionPersistente())
-
-        // Arrancamos el loop infinito de rastreo
         handler.post(runnableMonitoreo)
     }
 
     private fun verificarAppEnPrimerPlanoYBloquear() {
-        val appActual = obtenerAppEnPrimerPlanoActual() ?: return
+        val paqueteActual = obtenerAppEnPrimerPlanoActual() ?: return
 
-        // Saltamos el bloqueo si el usuario está dentro de nuestra propia app
-        if (appActual == packageName) return
+        // Si el usuario está en BlueMoon, quitamos cualquier bloqueo previo y permitimos navegar
+        if (paqueteActual == packageName) {
+            removerPantallaBloqueo()
+            return
+        }
 
-        // 1. Buscamos si la app en pantalla tiene un límite configurado
-        val limiteMs = gestorTemporizadores.obtenerLimiteAppMs(appActual)
-        if (limiteMs == -1L) return // No tiene restricciones
-
-        // 2. LEER DIRECTAMENTE DEL MANEJADOR JSON (Garantiza el uso de tu modelo Aplicacion)
+        // 1. Instanciamos el manejador para leer los consumos guardados en tiempo real
         val manejadorJson = ManejadorJsonDiario(this)
-
-        // Obtenemos la fecha de hoy en formato AAAA-MM-DD para abrir el archivo correcto
-        val formatoFecha = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        val fechaHoyTexto = formatoFecha.format(java.util.Date())
-
-        // Traemos la lista oficial de apps serializadas hoy
+        val fechaHoyTexto = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         val listaAppsHoy: List<Aplicacion> = manejadorJson.leerReportePorFecha(fechaHoyTexto)
 
-        // Buscamos la app actual usando tu propiedad confirmada 'nombreApp'
-        val datosAppActual = listaAppsHoy.firstOrNull { it.nombreApp == appActual }
+        // 2. Buscamos el registro del paquete en primer plano dentro del reporte
+        val datosAppActual = listaAppsHoy.firstOrNull { it.packageName == paqueteActual } ?: return
 
-        // 3. Evaluamos el límite usando la variable exacta 'tiempoDeUso'
-        if (datosAppActual != null && datosAppActual.tiempoDeUso >= limiteMs) {
-            android.util.Log.w("BLUEROOM_BLOQUEO", "¡Límite excedido! Bloqueando acceso a: $appActual")
+        // 3. Consultamos si el paquete de la app tiene un límite de tiempo guardado
+        val limiteMs = gestorTemporizadores.obtenerLimiteAppMs(paqueteActual)
+        if (limiteMs == -1L) {
+            // Si la app en pantalla ya no tiene límite activo, quitamos el bloqueo si existía
+            if (appBloqueadaActual == paqueteActual) removerPantallaBloqueo()
+            return
+        }
 
-            // Lanzamos la interfaz de bloqueo mapeada al MainActivity
-            val intentBloqueo = Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                putExtra("APP_BLOQUEADA_KEY", appActual)
-            }
-            startActivity(intentBloqueo)
+        // 4. Evaluamos si el tiempo consumido superó o igualó el límite establecido
+        if (datosAppActual.tiempoDeUso >= limiteMs) {
+            // Mostramos la ventana flotante de bloqueo de inmediato
+            mostrarPantallaBloqueo(paqueteActual, datosAppActual.nombreApp)
+        } else {
+            // Si el tiempo volvió a niveles normales, limpiamos el overlay
+            if (appBloqueadaActual == paqueteActual) removerPantallaBloqueo()
         }
     }
 
-    /**
-     * Algoritmo de Backend Avanzado para capturar el nombre de paquete
-     * de la aplicación que está activa en la pantalla del usuario en este milisegundo.
-     */
+    private fun mostrarPantallaBloqueo(packageNameApp: String, nombreVisibleApp: String) {
+        // Evitamos inflar la pantalla de manera redundante si ya está bloqueando esa misma aplicación
+        if (vistaBloqueoFlotante != null && appBloqueadaActual == packageNameApp) return
+
+        handler.post {
+            // Si había otra ventana de bloqueo de una app diferente, la limpiamos primero
+            removerPantallaBloqueo()
+
+            appBloqueadaActual = packageNameApp
+
+            // Configurar las propiedades del Layout para que se dibuje encima de todo (Overlay)
+            val tipoVentana = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+            }
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                tipoVentana,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                PixelFormat.TRANSLUCENT
+            )
+
+            // Inflamos el XML de bloqueo que diseñamos
+            val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
+            vistaBloqueoFlotante = inflater.inflate(R.layout.layout_pantalla_bloqueo, null)
+
+            // Personalizamos el texto con el nombre de la app bloqueada
+            val tvMensaje = vistaBloqueoFlotante?.findViewById<TextView>(R.id.tvMensajeBloqueo)
+            tvMensaje?.text = "Has alcanzado el límite diario configurado para:\n$nombreVisibleApp"
+
+            // Configuramos el botón para rescatar al usuario y enviarlo a nuestra app principal
+            val btnSalir = vistaBloqueoFlotante?.findViewById<Button>(R.id.btnRegresarBlueMoon)
+            btnSalir?.setOnClickListener {
+                removerPantallaBloqueo()
+                val intentHome = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                startActivity(intentHome)
+            }
+
+            // Insertamos la vista de bloqueo directo en la pantalla del sistema operativo
+            try {
+                windowManager?.addView(vistaBloqueoFlotante, params)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun removerPantallaBloqueo() {
+        if (vistaBloqueoFlotante != null) {
+            try {
+                windowManager?.removeView(vistaBloqueoFlotante)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            vistaBloqueoFlotante = null
+            appBloqueadaActual = null
+        }
+    }
+
     private fun obtenerAppEnPrimerPlanoActual(): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val horaActual = System.currentTimeMillis()
-
-        // Analizamos los eventos de pantalla de los últimos 30 segundos
-        val eventos = usm.queryEvents(horaActual - 30000, horaActual)
+        val eventos = usm.queryEvents(horaActual - 15000, horaActual)
         val eventoAux = UsageEvents.Event()
         var appUltima: String? = null
 
         while (eventos.hasNextEvent()) {
             eventos.getNextEvent(eventoAux)
-            // ACTIVITY_RESUMED significa que la app pasó al frente de la pantalla
             if (eventoAux.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
                 appUltima = eventoAux.packageName
             }
@@ -123,7 +186,8 @@ class ServicioMonitoreoBloqueo : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(runnableMonitoreo) // Apagamos el motor al destruir
+        removerPantallaBloqueo()
+        handler.removeCallbacks(runnableMonitoreo)
         super.onDestroy()
     }
 

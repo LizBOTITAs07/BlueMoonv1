@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Button
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -21,6 +22,7 @@ import com.github.mikephil.charting.data.PieEntry
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
@@ -53,6 +55,12 @@ class MainActivity : AppCompatActivity() {
         btnIrADiario.setOnClickListener {
             val intentDiario = Intent(this, DiarioActivity::class.java)
             startActivity(intentDiario)
+        }
+        // pantalla de lista de apps
+        val btnIrAListaApps = findViewById<Button>(R.id.btnIrAListaApps)
+        btnIrAListaApps.setOnClickListener {
+            val intentLista = Intent(this, ListaAppsActivity::class.java)
+            startActivity(intentLista)
         }
 
     }

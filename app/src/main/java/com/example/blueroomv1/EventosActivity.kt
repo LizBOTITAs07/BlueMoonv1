@@ -29,7 +29,7 @@ class EventosActivity : AppCompatActivity() {
         val etHora = findViewById<EditText>(R.id.etHora)
         val etDescripcion = findViewById<EditText>(R.id.etDescripcion)
         val btnGuardar = findViewById<Button>(R.id.btnGuardarEvento)
-        val btnIrAListaApps = findViewById<Button>(R.id.btnIrAListaApps)
+
 
         // Asignamos la fecha por defecto
         val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -63,11 +63,7 @@ class EventosActivity : AppCompatActivity() {
             }
         }
 
-        // LÓGICA DE NAVEGACIÓN: Cambia a la pantalla de lista de apps
-        btnIrAListaApps.setOnClickListener {
-            val intent = Intent(this, ListaAppsActivity::class.java)
-            startActivity(intent)
-        }
+
     }
 
     private fun programarAlarmaDeEvento(fecha: String, hora: String, nombre: String, descripcion: String) {

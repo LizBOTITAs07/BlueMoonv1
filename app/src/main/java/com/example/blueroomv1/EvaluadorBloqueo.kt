@@ -1,42 +1,25 @@
 package com.example.blueroomv1
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
+import android.util.Log
 
 class EvaluadorBloqueo(private val context: Context) {
 
     private val gestorTemporizadores = GestorTemporizadores(context)
 
     /**
-     * Compara los tiempos de uso actuales contra los temporizadores guardados.
-     * Si una app superó su límite, dispara la acción protectora.
+     * Evalúa los consumos y gatilla alertas en consola si una app se pasa de su límite.
      */
     fun analizarTiemposYBloquear(listaAppsHoy: List<Aplicacion>) {
         for (app in listaAppsHoy) {
-            val limiteMs = gestorTemporizadores.obtenerLimiteAppMs(app.nombreApp)
+            // Consultamos usando la propiedad inequívoca del paquete
+            val limiteMs = gestorTemporizadores.obtenerLimiteAppMs(app.packageName)
 
-            // Si tiene un límite configurado (diferente a -1) y ya lo superó o igualó
             if (limiteMs in 0..app.tiempoDeUso) {
-
-                //se dispara el bloqueo
-
-                Toast.makeText(
-                    context,
-                    "Has superado el límite en: ${app.nombreApp}",
-                    Toast.LENGTH_LONG
-                ).show()
-
-                // por hacer: Lanzar la interfaz de bloqueo
-                /*
-                val intentBloqueo = Intent(context, PantallaBloqueoActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    putExtra("APP_BLOQUEADA", app.nombreApp)
-                }
-                context.startActivity(intentBloqueo)
-                */
-
-                break // Detenemos el ciclo tras encontrar la primera app infractora
+                Log.w("BLUEROOM_EVALUADOR", "App excedida detectada en el pipeline: ${app.nombreApp}")
+                // El ServicioMonitoreoBloqueo capturará este estado en su siguiente ciclo (máx 2s)
+                // y pintará la ventana flotante de bloqueo sobre la pantalla de forma automática.
+                break
             }
         }
     }
