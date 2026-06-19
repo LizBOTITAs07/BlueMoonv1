@@ -42,6 +42,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_F_S_FUNCTION"
                 android:value="Monitoreo de tiempo de uso de aplicaciones para bienestar digital y bloqueo dinámico" />
         </service>
+        <activity android:name=".DiarioActivity"
+            android:exported="false"/>
+
+
         <activity android:name=".EventosActivity"
             android:exported="false"/>
         <activity android:name=".ListaAppsActivity"

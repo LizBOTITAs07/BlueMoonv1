@@ -3,6 +3,8 @@ package com.example.blueroomv1
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
@@ -21,8 +23,10 @@ import com.github.mikephil.charting.data.PieEntry
 
 class MainActivity : AppCompatActivity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    // Instancia del reproductor de medios controlada globalmente
+    private var mediaPlayer: MediaPlayer? = null
 
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
@@ -38,36 +42,56 @@ class MainActivity : AppCompatActivity() {
         if (tienePermisoDeUso()) {
             ejecutarPipelineBackend()
         } else {
-            // Si no tiene el permiso, le avisamos y lo mandamos a los Ajustes de Android
-            Toast.makeText(this, "Por favor, activa el acceso de uso para BlueMoom", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Por favor, activa el acceso de uso para BlueMoon", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             startActivity(intent)
         }
 
         // Navegación a Eventos
-        val btnIrAEventos = findViewById<android.widget.Button>(R.id.btnIrAEventos)
+        val btnIrAEventos = findViewById<Button>(R.id.btnIrAEventos)
         btnIrAEventos.setOnClickListener {
             val intentEventos = Intent(this, EventosActivity::class.java)
             startActivity(intentEventos)
         }
 
-        val btnIrADiario = findViewById<android.widget.Button>(R.id.btnIrADiario)
+        // Navegación a Diario
+        val btnIrADiario = findViewById<Button>(R.id.btnIrADiario)
         btnIrADiario.setOnClickListener {
             val intentDiario = Intent(this, DiarioActivity::class.java)
             startActivity(intentDiario)
         }
-        // pantalla de lista de apps
+
+        // Navegación a Lista de Apps
         val btnIrAListaApps = findViewById<Button>(R.id.btnIrAListaApps)
         btnIrAListaApps.setOnClickListener {
             val intentLista = Intent(this, ListaAppsActivity::class.java)
             startActivity(intentLista)
         }
 
+        // CONTROLADOR DE AUDIO DINÁMICO
+        val btnReproducirAudio = findViewById<Button>(R.id.btnReproducirAudio)
+        btnReproducirAudio.setOnClickListener {
+            if (mediaPlayer == null) {
+                // Inicializamos el reproductor apuntando al recurso dentro de res/raw/
+                mediaPlayer = MediaPlayer.create(this, R.raw.audioruido)
+                // Opcional: Hacer que el audio se repita en bucle automáticamente al terminar
+                mediaPlayer?.isLooping = true
+            }
+
+            if (mediaPlayer?.isPlaying == true) {
+                // Si ya está reproduciendo, lo pausamos
+                mediaPlayer?.pause()
+                btnReproducirAudio.text = "Reproducir Audio"
+                btnReproducirAudio.setBackgroundColor(android.graphics.Color.parseColor("#4CAF50")) // Verde
+            } else {
+                // Si está pausado o detenido, inicia la música
+                mediaPlayer?.start()
+                btnReproducirAudio.text = "Pausar Audio"
+                btnReproducirAudio.setBackgroundColor(android.graphics.Color.parseColor("#F44336")) // Rojo
+            }
+        }
     }
 
-    /**
-     * Función para verificar si el usuario ya otorgó el permiso PACKAGE_USAGE_STATS
-     */
     private fun tienePermisoDeUso(): Boolean {
         val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = appOps.noteOpNoThrow(
@@ -78,10 +102,9 @@ class MainActivity : AppCompatActivity() {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    // FUNCIÓN PARA verificar si hay permisos para superposición de pantalla
     private fun tienePermisoOverlay(): Boolean {
         return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            android.provider.Settings.canDrawOverlays(this)
+            Settings.canDrawOverlays(this)
         } else {
             true
         }
@@ -90,35 +113,28 @@ class MainActivity : AppCompatActivity() {
     fun solicitarPermisoOverlay() {
         if (!tienePermisoOverlay()) {
             val intent = Intent(
-                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:$packageName")
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
             )
             startActivity(intent)
         }
     }
 
-    /**
-     * Ejecuta el procesamiento de datos en segundo plano
-     */
     private fun ejecutarPipelineBackend() {
         try {
-            // 1. Obtener la recolección del teléfono
             val gestorUso = GestorUso(this)
             val usoCrudo = gestorUso.obtenerUsoAppsDelDia()
 
-            // 2. Clasificar los datos (Redes, Entretenimiento, Otros)
             val clasificador = ClasificadorApps(this)
             val appsEtiquetadas = clasificador.clasificarListaApps(usoCrudo, System.currentTimeMillis())
             mostrarGraficaDiaria(appsEtiquetadas)
 
-            // 3. Guardar el documento JSON y consolidados diarios (PROCESO LIMPIO, SIN DUPLICADOS)
             val manejadorJson = ManejadorJsonDiario(this)
             manejadorJson.guardarReporteDelDia(appsEtiquetadas)
             manejadorJson.crearReporteDiarioConsolidado(appsEtiquetadas)
 
             Toast.makeText(this, "¡Documento JSON diario creado con éxito!", Toast.LENGTH_SHORT).show()
 
-            // 4. Control del servicio de bloqueo en segundo plano mediante overlay
             if (!tienePermisoOverlay()) {
                 Toast.makeText(this, "Se requiere permiso de pantalla flotante", Toast.LENGTH_SHORT).show()
                 solicitarPermisoOverlay()
@@ -129,25 +145,20 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     startService(intentServicio)
                 }
-                
+
                 val evaluador = EvaluadorBloqueo(this)
                 evaluador.analizarTiemposYBloquear(appsEtiquetadas)
             }
 
-            // 5. PROCESADOR SEMANAL
             val analizadorSemanal = AnalizadorSemanal(this)
             if (analizadorSemanal.esLunesHoy()) {
                 val jsonSemanalFormat = analizadorSemanal.procesarReporteSemanal()
 
                 if (jsonSemanalFormat != null) {
-                    android.util.Log.d("BLUEROOM_SEMANAL", "¡Es Lunes! Reporte semanal calculado:\n$jsonSemanalFormat")
                     val archivoSemanal = File(filesDir, "reportes_diarios/REPORTE_SEMANAL.json")
                     archivoSemanal.writeText(jsonSemanalFormat)
                 }
-            } else {
-                android.util.Log.d("BLUEROOM_SEMANAL", "Hoy no es lunes, se omite el procesamiento semanal.")
             }
-
         } catch (e: Exception) {
             e.printStackTrace()
             Toast.makeText(this, "Error en el backend: ${e.message}", Toast.LENGTH_LONG).show()
@@ -177,7 +188,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         val entradas = arrayListOf<PieEntry>()
-
         if (tiempoRedes > 0) entradas.add(PieEntry((tiempoRedes / 3600000f), "Redes"))
         if (tiempoEntretenimiento > 0) entradas.add(PieEntry((tiempoEntretenimiento / 3600000f), "Entretenimiento"))
         if (tiempoProductividad > 0) entradas.add(PieEntry((tiempoProductividad / 3600000f), "Productividad"))
@@ -192,5 +202,12 @@ class MainActivity : AppCompatActivity() {
         pieChart.centerText = "Uso Diario"
         pieChart.animateY(1000)
         pieChart.invalidate()
+    }
+
+    // GESTIÓN DEL CICLO DE VIDA: Liberación obligatoria del recurso de hardware al destruir la actividad
+    override fun onDestroy() {
+        super.onDestroy()
+        mediaPlayer?.release()
+        mediaPlayer = null
     }
 }
