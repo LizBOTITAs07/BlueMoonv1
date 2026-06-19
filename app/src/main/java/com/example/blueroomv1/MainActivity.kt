@@ -177,19 +177,40 @@ class MainActivity : AppCompatActivity() {
         }
 
         val entradas = arrayListOf<PieEntry>()
+        val colores = arrayListOf<Int>()
 
-        if (tiempoRedes > 0) entradas.add(PieEntry((tiempoRedes / 3600000f), "Redes"))
-        if (tiempoEntretenimiento > 0) entradas.add(PieEntry((tiempoEntretenimiento / 3600000f), "Entretenimiento"))
-        if (tiempoProductividad > 0) entradas.add(PieEntry((tiempoProductividad / 3600000f), "Productividad"))
-        if (tiempoOtros > 0) entradas.add(PieEntry((tiempoOtros / 3600000f), "Otros"))
+        if (tiempoRedes > 0) {
+            entradas.add(PieEntry((tiempoRedes / 3600000f), "Redes"))
+            colores.add(android.graphics.Color.parseColor("#153F63"))
+        }
+        if (tiempoEntretenimiento > 0) {
+            entradas.add(PieEntry((tiempoEntretenimiento / 3600000f), "Entretenimiento"))
+            colores.add(android.graphics.Color.parseColor("#D5E8F5"))
+        }
+        if (tiempoProductividad > 0) {
+            entradas.add(PieEntry((tiempoProductividad / 3600000f), "Productividad"))
+            colores.add(android.graphics.Color.parseColor("#2A7ABF"))
+        }
+        if (tiempoOtros > 0) {
+            entradas.add(PieEntry((tiempoOtros / 3600000f), "Otros"))
+            colores.add(android.graphics.Color.parseColor("#5396CF"))
+        }
+
 
         val dataSet = PieDataSet(entradas, "Uso por categoría")
+        dataSet.colors = colores
+        dataSet.valueTextColor = android.graphics.Color.BLACK
+        dataSet.valueTextSize = 12f
+
         val data = PieData(dataSet)
         val pieChart = findViewById<PieChart>(R.id.pieChart)
 
         pieChart.data = data
         pieChart.description.isEnabled = false
         pieChart.centerText = "Uso Diario"
+        pieChart.setDrawHoleEnabled(true)
+        pieChart.holeRadius = 50f
+        pieChart.setHoleColor(android.graphics.Color.WHITE)
         pieChart.animateY(1000)
         pieChart.invalidate()
     }
