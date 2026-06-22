@@ -7,7 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-// Modelos limpios para transferencia directa al Frontend offline
+// Estructuras de datos para transferir al Frontend de forma limpia
 data class InfoDiaSemana(val nombreDiaYFecha: String, val horasUso: Double)
 data class AppUsada(val nombre: String, val minutos: Long)
 data class ReporteSemanalModelo(
@@ -26,25 +26,27 @@ class AnalizadorSemanal(private val context: Context) {
     }
 
     /**
-     * Procesa y retorna la estructura del reporte.
-     * Si no encuentra registros para los 7 días completos, devuelve null.
+     * Analiza los 7 días seguidos de la semana pasada.
+     * Si falta algún archivo JSON de la secuencia consecutiva, devuelve null.
      */
     fun obtenerEstructuraReporteSemanal(): ReporteSemanalModelo? {
+        // Genera estrictamente las 7 fechas consecutivas (Lunes, Martes, Miércoles...)
         val fechasSemanaPasada = obtenerFechasSemanaPasada()
 
         var sumaTotalMilisegundos = 0L
         val tiempoPorApp = mutableMapOf<String, Long>()
         val desgloseDias = mutableListOf<InfoDiaSemana>()
 
-        // Formateador para traducir fechas "yyyy-MM-dd" al nombre del día (ej: "Lunes 15 de Junio")
         val formatoEntrada = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val formatoSalidaVisual = SimpleDateFormat("EEEE dd 'de' MMMM", Locale( "es", "MX"))
 
+        // ANALIZADOR DE CONSECUTIVIDAD
         for (fecha in fechasSemanaPasada) {
             val archivoDia = File(carpetaReportes, "$fecha.json")
 
-            // CONDICIÓN ESTRICTA: Si falta un solo día del bloque de 7, se invalida el reporte actual
+            // Si el archivo de este día seguido NO existe, se rompe la consecutividad
             if (!archivoDia.exists()) {
+                android.util.Log.w("BLUEROOM_SEMANAL", "Consecutividad rota: Falta el archivo $fecha.json")
                 return null
             }
 
@@ -61,12 +63,12 @@ class AnalizadorSemanal(private val context: Context) {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                return null // Si hay un JSON corrupto, protegemos la lógica retornando nulo
+                return null // En caso de JSON corrupto o error de lectura, invalidamos el reporte
             }
 
             sumaTotalMilisegundos += tiempoAcumuladoDelDia
 
-            // Dar formato estético al nombre del día
+            // Formatear la fecha del JSON para mostrar el nombre del día en la interfaz
             val objetoFecha = formatoEntrada.parse(fecha) ?: java.util.Date()
             val nombreDiaFormateado = formatoSalidaVisual.format(objetoFecha).replaceFirstChar { it.uppercase() }
 
@@ -74,32 +76,39 @@ class AnalizadorSemanal(private val context: Context) {
             desgloseDias.add(InfoDiaSemana(nombreDiaFormateado, horasDelDia))
         }
 
+        // Validación extra: Si no hay registro de aplicaciones, el reporte no es válido
         if (tiempoPorApp.isEmpty()) return null
 
+        // Cálculo matemático del promedio basado estrictamente en los 7 días consecutivos
         val horasTotalesSemana = sumaTotalMilisegundos.toDouble() / (1000.0 * 60.0 * 60.0)
         val promedioDiario = horasTotalesSemana / 7.0
 
-        // Extraer el Top 5 de aplicaciones
+        // Extraer el Top 5 de aplicaciones filtradas
         val topApps = tiempoPorApp.entries
             .sortedByDescending { it.value }
             .take(5)
-            .map { AppUsada(it.key, it.value / (1000 * 60)) }
+            .map { AppUscada -> AppUsada(AppUscada.key, AppUscada.value / (1000 * 60)) }
 
         return ReporteSemanalModelo(promedioDiario, desgloseDias, topApps)
     }
 
+    /**
+     * Genera de forma exacta las 7 fechas consecutivas de la semana anterior (Lunes a Domingo)
+     */
     private fun obtenerFechasSemanaPasada(): List<String> {
         val listaFechas = mutableListOf<String>()
         val formato = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val cal = Calendar.getInstance()
 
-        // Regresar a la semana epidemiológica anterior
+        // Mover el calendario a la semana pasada
         cal.add(Calendar.WEEK_OF_YEAR, -1)
+        // Forzar a que inicie en el Lunes de esa semana
         cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
 
+        // Iterar consecutivamente del 1 al 7 para añadir Lunes, Martes, Miércoles, Jueves, Viernes, Sábado y Domingo
         for (i in 1..7) {
             listaFechas.add(formato.format(cal.time))
-            cal.add(Calendar.DAY_OF_MONTH, 1)
+            cal.add(Calendar.DAY_OF_MONTH, 1) // Avanza exactamente 1 día por vuelta
         }
         return listaFechas
     }
