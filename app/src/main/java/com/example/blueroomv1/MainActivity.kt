@@ -13,6 +13,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
 
+import android.net.Uri
+import android.media.MediaPlayer
+
 // Imports de las gráficas
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.PieData
@@ -21,8 +24,10 @@ import com.github.mikephil.charting.data.PieEntry
 
 class MainActivity : AppCompatActivity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    // Instancia del reproductor de medios controlada globalmente
+    private var mediaPlayer: MediaPlayer? = null
 
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
@@ -38,31 +43,59 @@ class MainActivity : AppCompatActivity() {
         if (tienePermisoDeUso()) {
             ejecutarPipelineBackend()
         } else {
-            // Si no tiene el permiso, le avisamos y lo mandamos a los Ajustes de Android
-            Toast.makeText(this, "Por favor, activa el acceso de uso para BlueMoom", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Por favor, activa el acceso de uso para BlueMoon", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             startActivity(intent)
         }
 
         // Navegación a Eventos
-        val btnIrAEventos = findViewById<android.widget.Button>(R.id.btnIrAEventos)
+        val btnIrAEventos = findViewById<Button>(R.id.btnIrAEventos)
         btnIrAEventos.setOnClickListener {
             val intentEventos = Intent(this, EventosActivity::class.java)
             startActivity(intentEventos)
         }
 
-        val btnIrADiario = findViewById<android.widget.Button>(R.id.btnIrADiario)
+        // Navegación a Diario
+        val btnIrADiario = findViewById<Button>(R.id.btnIrADiario)
         btnIrADiario.setOnClickListener {
             val intentDiario = Intent(this, DiarioActivity::class.java)
             startActivity(intentDiario)
         }
-        // pantalla de lista de apps
+
+        // Navegación a Lista de Apps
         val btnIrAListaApps = findViewById<Button>(R.id.btnIrAListaApps)
         btnIrAListaApps.setOnClickListener {
             val intentLista = Intent(this, ListaAppsActivity::class.java)
             startActivity(intentLista)
         }
+        val btnIrAReporteSemanal = findViewById<Button>(R.id.btnIrAReporteSemanal)
+        btnIrAReporteSemanal.setOnClickListener {
+            val intentSemanal = Intent(this, ReporteSemanalActivity::class.java)
+            startActivity(intentSemanal)
+        }
 
+        // CONTROLADOR DE AUDIO DINÁMICO
+        val btnReproducirAudio = findViewById<Button>(R.id.btnReproducirAudio)
+        btnReproducirAudio.setOnClickListener {
+            if (mediaPlayer == null) {
+                // Inicializamos el reproductor apuntando al recurso dentro de res/raw/
+                mediaPlayer = MediaPlayer.create(this, R.raw.audioruido)
+                // Opcional: Hacer que el audio se repita en bucle automáticamente al terminar
+                mediaPlayer?.isLooping = true
+            }
+
+            if (mediaPlayer?.isPlaying == true) {
+                // Si ya está reproduciendo, lo pausamos
+                mediaPlayer?.pause()
+                btnReproducirAudio.text = "Reproducir Audio"
+                btnReproducirAudio.setBackgroundColor(android.graphics.Color.parseColor("#4CAF50")) // Verde
+            } else {
+                // Si está pausado o detenido, inicia la música
+                mediaPlayer?.start()
+                btnReproducirAudio.text = "Pausar Audio"
+                btnReproducirAudio.setBackgroundColor(android.graphics.Color.parseColor("#F44336")) // Rojo
+            }
+        }
     }
 
     /**
@@ -134,19 +167,8 @@ class MainActivity : AppCompatActivity() {
                 evaluador.analizarTiemposYBloquear(appsEtiquetadas)
             }
 
-            // 5. PROCESADOR SEMANAL
-            val analizadorSemanal = AnalizadorSemanal(this)
-            if (analizadorSemanal.esLunesHoy()) {
-                val jsonSemanalFormat = analizadorSemanal.procesarReporteSemanal()
 
-                if (jsonSemanalFormat != null) {
-                    android.util.Log.d("BLUEROOM_SEMANAL", "¡Es Lunes! Reporte semanal calculado:\n$jsonSemanalFormat")
-                    val archivoSemanal = File(filesDir, "reportes_diarios/REPORTE_SEMANAL.json")
-                    archivoSemanal.writeText(jsonSemanalFormat)
-                }
-            } else {
-                android.util.Log.d("BLUEROOM_SEMANAL", "Hoy no es lunes, se omite el procesamiento semanal.")
-            }
+
 
         } catch (e: Exception) {
             e.printStackTrace()
@@ -193,4 +215,9 @@ class MainActivity : AppCompatActivity() {
         pieChart.animateY(1000)
         pieChart.invalidate()
     }
+        override fun onDestroy() {
+            super.onDestroy()
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
 }

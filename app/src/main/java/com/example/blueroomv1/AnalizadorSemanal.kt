@@ -2,12 +2,19 @@ package com.example.blueroomv1
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
+
+// Modelos limpios para transferencia directa al Frontend offline
+data class InfoDiaSemana(val nombreDiaYFecha: String, val horasUso: Double)
+data class AppUsada(val nombre: String, val minutos: Long)
+data class ReporteSemanalModelo(
+    val promedioHorasDiarias: Double,
+    val desgloseDias: List<InfoDiaSemana>,
+    val topApps: List<AppUsada>
+)
 
 class AnalizadorSemanal(private val context: Context) {
 
@@ -18,83 +25,67 @@ class AnalizadorSemanal(private val context: Context) {
         return calendario.get(Calendar.DAY_OF_WEEK) == Calendar.MONDAY
     }
 
-    fun procesarReporteSemanal(): String? {
+    /**
+     * Procesa y retorna la estructura del reporte.
+     * Si no encuentra registros para los 7 días completos, devuelve null.
+     */
+    fun obtenerEstructuraReporteSemanal(): ReporteSemanalModelo? {
         val fechasSemanaPasada = obtenerFechasSemanaPasada()
 
         var sumaTotalMilisegundos = 0L
-        var totalAppsContadas = 0
-        var diasConHistorialFisico = 0  // Contador de días reales encontrados
-
-        val tiempoPorCategoria = mutableMapOf<Int, Long>()
         val tiempoPorApp = mutableMapOf<String, Long>()
+        val desgloseDias = mutableListOf<InfoDiaSemana>()
+
+        // Formateador para traducir fechas "yyyy-MM-dd" al nombre del día (ej: "Lunes 15 de Junio")
+        val formatoEntrada = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val formatoSalidaVisual = SimpleDateFormat("EEEE dd 'de' MMMM", Locale( "es", "MX"))
 
         for (fecha in fechasSemanaPasada) {
             val archivoDia = File(carpetaReportes, "$fecha.json")
-            if (archivoDia.exists()) {
-                diasConHistorialFisico++ // Encontramos un día con datos
-                try {
-                    val jsonArray = JSONArray(archivoDia.readText())
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        val nombreApp = obj.getString("nombreApp")
-                        val tiempo = obj.getLong("tiempoDeUso")
-                        val idCategoria = obj.getInt("idCategoria")
 
-                        sumaTotalMilisegundos += tiempo
-                        totalAppsContadas++
-
-                        tiempoPorApp[nombreApp] = (tiempoPorApp[nombreApp] ?: 0L) + tiempo
-                        tiempoPorCategoria[idCategoria] = (tiempoPorCategoria[idCategoria] ?: 0L) + tiempo
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+            // CONDICIÓN ESTRICTA: Si falta un solo día del bloque de 7, se invalida el reporte actual
+            if (!archivoDia.exists()) {
+                return null
             }
+
+            var tiempoAcumuladoDelDia = 0L
+            try {
+                val jsonArray = JSONArray(archivoDia.readText())
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val nombreApp = obj.getString("nombreApp")
+                    val tiempo = obj.getLong("tiempoDeUso")
+
+                    tiempoAcumuladoDelDia += tiempo
+                    tiempoPorApp[nombreApp] = (tiempoPorApp[nombreApp] ?: 0L) + tiempo
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                return null // Si hay un JSON corrupto, protegemos la lógica retornando nulo
+            }
+
+            sumaTotalMilisegundos += tiempoAcumuladoDelDia
+
+            // Dar formato estético al nombre del día
+            val objetoFecha = formatoEntrada.parse(fecha) ?: java.util.Date()
+            val nombreDiaFormateado = formatoSalidaVisual.format(objetoFecha).replaceFirstChar { it.uppercase() }
+
+            val horasDelDia = tiempoAcumuladoDelDia.toDouble() / (1000.0 * 60.0 * 60.0)
+            desgloseDias.add(InfoDiaSemana(nombreDiaFormateado, horasDelDia))
         }
 
-        // Si la app es totalmente nueva y no hay ningún día registrado, salimos limpiamente
-        if (diasConHistorialFisico == 0 || totalAppsContadas == 0) return null
+        if (tiempoPorApp.isEmpty()) return null
 
-        // Ajustamos el divisor matemáticamente según el historial disponible
         val horasTotalesSemana = sumaTotalMilisegundos.toDouble() / (1000.0 * 60.0 * 60.0)
-        val promedioHorasDiariasDispositivo = horasTotalesSemana / diasConHistorialFisico
+        val promedioDiario = horasTotalesSemana / 7.0
 
-        try {
-            val jsonResultado = JSONObject().apply {
-                put("reporteSemanalGenerado", SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
-                put("diasEvaluadosAjustados", diasConHistorialFisico)
-                put("promedioHorasDiariasTotal", promedioHorasDiariasDispositivo)
-                put("tiempoTotalSemanaMilisegundos", sumaTotalMilisegundos)
+        // Extraer el Top 5 de aplicaciones
+        val topApps = tiempoPorApp.entries
+            .sortedByDescending { it.value }
+            .take(5)
+            .map { AppUsada(it.key, it.value / (1000 * 60)) }
 
-                // Ranking de Categorías
-                val jsonCategorias = JSONArray()
-                tiempoPorCategoria.entries.sortedByDescending { it.value }.forEach { entry ->
-                    val itemCat = JSONObject().apply {
-                        put("idCategoria", entry.key)
-                        put("tiempoTotalHoras", entry.value.toDouble() / (1000.0 * 60.0 * 60.0))
-                    }
-                    jsonCategorias.put(itemCat)
-                }
-                put("rankingCategorias", jsonCategorias)
-
-                // Top 5 Apps más usadas
-                val jsonAppsTop = JSONArray()
-                tiempoPorApp.entries.sortedByDescending { it.value }.take(5).forEach { entry ->
-                    val itemApp = JSONObject().apply {
-                        put("nombreApp", entry.key)
-                        put("tiempoTotalMinutos", entry.value / (1000 * 60))
-                    }
-                    jsonAppsTop.put(itemApp)
-                }
-                put("top5AppsMasUsadas", jsonAppsTop)
-            }
-
-            return jsonResultado.toString(2)
-
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return null
-        }
+        return ReporteSemanalModelo(promedioDiario, desgloseDias, topApps)
     }
 
     private fun obtenerFechasSemanaPasada(): List<String> {
@@ -102,6 +93,7 @@ class AnalizadorSemanal(private val context: Context) {
         val formato = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val cal = Calendar.getInstance()
 
+        // Regresar a la semana epidemiológica anterior
         cal.add(Calendar.WEEK_OF_YEAR, -1)
         cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
 
