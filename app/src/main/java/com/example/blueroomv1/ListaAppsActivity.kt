@@ -15,7 +15,6 @@ class ListaAppsActivity : AppCompatActivity() {
 
     private lateinit var manejadorJsonDiario: ManejadorJsonDiario
     private lateinit var contenedorListaApps: LinearLayout
-    // Instanciamos el backend encargado de controlar los límites
     private lateinit var gestorTemporizadores: GestorTemporizadores
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,17 +36,27 @@ class ListaAppsActivity : AppCompatActivity() {
 
         val listaApps: List<Aplicacion> = manejadorJsonDiario.leerReportePorFecha(fecha)
 
-        if (listaApps.isEmpty()) {
+
+
+        val listaFiltrada = listaApps.filter { app ->
+            app.idCategoria != ClasificadorApps.CATEGORIA_OTROS && app.packageName != this.packageName
+        }
+
+        // Si después de filtrar no quedan apps penalizables, mostramos un mensaje aclaratorio
+        if (listaFiltrada.isEmpty()) {
             val tvVacio = TextView(this).apply {
-                text = "No se encontraron registros de uso para el día de hoy."
-                textSize = 16f
-                setPadding(0, 20, 0, 0)
+                text = "No se encontraron aplicaciones clasificadas (Redes, Entretenimiento o Videojuegos) con uso hoy."
+                textSize = 14f
+                setPadding(10, 30, 10, 0)
+                gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.GRAY)
             }
             contenedorListaApps.addView(tvVacio)
             return
         }
 
-        val listaOrdenada = listaApps.sortedByDescending { it.tiempoDeUso }
+        // 2. ORDENADO: Ordenamos de mayor a menor tiempo de uso las apps que sí se pueden limitar
+        val listaOrdenada = listaFiltrada.sortedByDescending { it.tiempoDeUso }
 
         for (app in listaOrdenada) {
             val totalMinutos = app.tiempoDeUso / (1000 * 60)
@@ -60,47 +69,46 @@ class ListaAppsActivity : AppCompatActivity() {
                 "${minutosRestantes} min"
             }
 
-            // 1. Creamos un contenedor horizontal para agrupar los textos y el botón lado a lado
+            // Creamos un contenedor horizontal para agrupar los textos y el botón lado a lado
             val contenedorFila = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(10, 20, 10, 20)
+                setPadding(15, 20, 15, 20)
                 gravity = android.view.Gravity.CENTER_VERTICAL
-
-                // Se asignan el ancho y el alto a través de LayoutParams
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
+                // Añadimos una línea divisoria sutil inferior visualmente nativa
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.WHITE)
+                }
             }
 
-            // 2. Información de la app (Texto a la izquierda)
+            // Información de la app (Texto a la izquierda)
             val tvAppFila = TextView(this).apply {
                 text = "• ${app.nombreApp}\n  Uso: $tiempoFormateado"
                 textSize = 16f
                 setTextColor(android.graphics.Color.BLACK)
-                // Le damos peso para que empuje al botón a la derecha
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
-            // 3. Botón para asignar el temporizador (A la derecha)
+            // Botón para asignar el temporizador (A la derecha)
             val btnTemporizador = Button(this).apply {
                 text = "Límite"
                 textSize = 12f
-                // Diseño compacto para que quepa bien en la fila
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
 
-                // ESCUCHADOR: Al presionar, pregunta las horas y minutos usando un reloj
                 setOnClickListener {
                     val relojDialogo = TimePickerDialog(
                         this@ListaAppsActivity,
                         { _, horaSeleccionada, minutoSeleccionado ->
 
-                            // Pasamos los datos del temporizador al backend
+                            // Guardamos el límite de tiempo de forma segura mediante su PackageName
                             val exito = gestorTemporizadores.guardarLimiteDeTiempo(
-                                packageNameApp = app.packageName, //
+                                packageNameApp = app.packageName,
                                 horas = horaSeleccionada,
                                 minutos = minutoSeleccionado
                             )
@@ -115,16 +123,15 @@ class ListaAppsActivity : AppCompatActivity() {
                                 Toast.makeText(this@ListaAppsActivity, "Error al guardar el límite", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        0, // Hora inicial por defecto en el diálogo
-                        0, // Minuto inicial por defecto en el diálogo
-                        true // Formato de 24 horas habilitado
+                        0,
+                        0,
+                        true
                     )
                     relojDialogo.setTitle("Límite para ${app.nombreApp}")
                     relojDialogo.show()
                 }
             }
 
-            // Unimos todo al contenedor de la fila y luego a la pantalla
             contenedorFila.addView(tvAppFila)
             contenedorFila.addView(btnTemporizador)
             contenedorListaApps.addView(contenedorFila)
