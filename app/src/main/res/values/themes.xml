@@ -2,7 +2,8 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.BLUEROOMv1" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="android:fontFamily">@font/dunkin_font</item>
+        <item name="fontFamily">@font/dunkin_font</item>
     </style>
 
     <style name="Theme.BLUEROOMv1" parent="Base.Theme.BLUEROOMv1" />
