@@ -188,9 +188,9 @@
                 android:layout_weight="1"
                 android:backgroundTint="#FFFFFF"
                 android:text="Bloqueo"
-                android:textSize="13dp"
                 android:textAllCaps="false"
                 android:textColor="#000000"
+                android:textSize="12dp"
                 app:cornerRadius="0dp" />
 
         </LinearLayout>

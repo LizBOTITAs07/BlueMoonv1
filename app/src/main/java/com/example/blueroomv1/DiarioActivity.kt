@@ -1,6 +1,8 @@
 package com.example.blueroomv1
 
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +26,7 @@ class DiarioActivity : AppCompatActivity() {
     // Directorio personalizado dentro de la app para no mezclar con los JSON
     private lateinit var directorioDiario: File
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_diario)
@@ -33,6 +36,17 @@ class DiarioActivity : AppCompatActivity() {
         btnVerAnteriores = findViewById(R.id.btnVerAnteriores)
         tvSubtituloHistorial = findViewById(R.id.tvSubtituloHistorial)
         contenedorDinamicoDiario = findViewById(R.id.contenedorDinamicoDiario)
+
+        // Permitir scroll dentro del EditText cuando está dentro de un ScrollView
+        etEntradaDiario.setOnTouchListener { v, event ->
+            if (v.hasFocus()) {
+                v.parent.requestDisallowInterceptTouchEvent(true)
+                if ((event.action and MotionEvent.ACTION_MASK) == MotionEvent.ACTION_UP) {
+                    v.parent.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            false
+        }
 
         // Inicializamos la ruta interna de almacenamiento: "files/diario_notas"
         directorioDiario = File(filesDir, "diario_notas")
@@ -47,7 +61,14 @@ class DiarioActivity : AppCompatActivity() {
 
         // ACCIÓN: Mostrar la lista de archivos guardados
         btnVerAnteriores.setOnClickListener {
-            mostrarListaArchivos()
+            if (tvSubtituloHistorial.visibility == View.VISIBLE) {
+                // Si ya es visible, lo ocultamos (toggle off)
+                tvSubtituloHistorial.visibility = View.GONE
+                contenedorDinamicoDiario.removeAllViews()
+            } else {
+                // Si está oculto, lo mostramos
+                mostrarListaArchivos()
+            }
         }
     }
 
@@ -82,6 +103,7 @@ class DiarioActivity : AppCompatActivity() {
     private fun mostrarListaArchivos() {
         contenedorDinamicoDiario.removeAllViews()
         tvSubtituloHistorial.text = "Selecciona un archivo para leer:"
+        tvSubtituloHistorial.setTextColor(android.graphics.Color.parseColor("#5396CF"))
         tvSubtituloHistorial.visibility = View.VISIBLE
 
         // Filtramos para leer únicamente archivos con extensión .txt
@@ -103,13 +125,14 @@ class DiarioActivity : AppCompatActivity() {
         val listaOrdenada = listaArchivos.sortedByDescending { it.name }
 
         for (archivo in listaOrdenada) {
-            val btnArchivoFila = Button(this).apply {
+            val btnArchivoFila = com.google.android.material.button.MaterialButton(this).apply {
                 text = " ${archivo.name}"
                 textSize = 14f
                 setPadding(20, 10, 20, 10)
-                // Estilo neutral tipo celda de lista
-                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.LTGRAY)
-                setTextColor(android.graphics.Color.BLACK)
+                // Estilo azul oscuro y texto blanco
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+                setTextColor(android.graphics.Color.WHITE)
+                cornerRadius = 25 // Ajuste para que sea redondeado
 
                 // Configuración de márgenes para que no aparezcan pegados
                 val params = LinearLayout.LayoutParams(
@@ -131,6 +154,7 @@ class DiarioActivity : AppCompatActivity() {
     private fun leerContenidoArchivo(archivo: File) {
         contenedorDinamicoDiario.removeAllViews()
         tvSubtituloHistorial.text = " Lectura: ${archivo.name}"
+        tvSubtituloHistorial.setTextColor(android.graphics.Color.parseColor("#5396CF"))
 
         try {
             val contenido = archivo.readText()
@@ -141,14 +165,17 @@ class DiarioActivity : AppCompatActivity() {
                 textSize = 16f
                 setTextColor(android.graphics.Color.BLACK)
                 setPadding(15, 15, 15, 15)
-                // Fondo ligeramente gris para simular un papel de lectura
-                setBackgroundColor(android.graphics.Color.parseColor("#EFEFEF"))
+                setBackgroundColor(android.graphics.Color.parseColor("#F8FBFD"))
             }
 
             // Botón para regresar a la lista de archivos guardados
-            val btnVolverALista = Button(this).apply {
+            val btnVolverALista = com.google.android.material.button.MaterialButton(this).apply {
                 text = "Volver a la lista de archivos"
-                textSize = 12f
+                textSize = 14f
+                setPadding(20, 10, 20, 10)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+                setTextColor(android.graphics.Color.WHITE)
+                cornerRadius = 25
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
