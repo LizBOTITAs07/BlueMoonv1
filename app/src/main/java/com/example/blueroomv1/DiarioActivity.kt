@@ -22,9 +22,13 @@ class DiarioActivity : AppCompatActivity() {
     private lateinit var btnVerAnteriores: Button
     private lateinit var tvSubtituloHistorial: TextView
     private lateinit var contenedorDinamicoDiario: LinearLayout
+    private lateinit var scrollViewDiario: android.widget.ScrollView
 
     // Directorio personalizado dentro de la app para no mezclar con los JSON
     private lateinit var directorioDiario: File
+
+    // Referencia para saber si estamos editando un archivo existente
+    private var archivoEdicionActual: File? = null
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +40,7 @@ class DiarioActivity : AppCompatActivity() {
         btnVerAnteriores = findViewById(R.id.btnVerAnteriores)
         tvSubtituloHistorial = findViewById(R.id.tvSubtituloHistorial)
         contenedorDinamicoDiario = findViewById(R.id.contenedorDinamicoDiario)
+        scrollViewDiario = findViewById(R.id.scrollViewDiario)
 
         // Permitir scroll dentro del EditText cuando está dentro de un ScrollView
         etEntradaDiario.setOnTouchListener { v, event ->
@@ -80,24 +85,43 @@ class DiarioActivity : AppCompatActivity() {
             return
         }
 
-        // Obtenemos la fecha de hoy para el título (ej: 2026-06-14.txt)
-        val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val nombreArchivo = "${formatoFecha.format(Date())}.txt"
-        val archivoTxt = File(directorioDiario, nombreArchivo)
-
         try {
-            // Guardamos (o sobreescribimos si el usuario añade más texto el mismo día)
-            archivoTxt.writeText(textoComentario)
-            Toast.makeText(this, "Entrada guardada con éxito como: $nombreArchivo", Toast.LENGTH_LONG).show()
-            etEntradaDiario.text.clear()
+            val archivoTxt: File
+            val mensajeExito: String
 
-            // Ocultamos secciones de lectura previas para limpiar la interfaz
-            tvSubtituloHistorial.visibility = View.GONE
-            contenedorDinamicoDiario.removeAllViews()
+            if (archivoEdicionActual != null) {
+                // Estamos editando un archivo existente
+                archivoTxt = archivoEdicionActual!!
+                mensajeExito = "Cambios guardados con éxito"
+            } else {
+                // Es una nueva entrada (título por fecha)
+                val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                val nombreArchivo = "${formatoFecha.format(Date())}.txt"
+                archivoTxt = File(directorioDiario, nombreArchivo)
+                mensajeExito = "Entrada guardada con éxito como: $nombreArchivo"
+            }
+
+            // Guardamos el contenido
+            archivoTxt.writeText(textoComentario)
+            Toast.makeText(this, mensajeExito, Toast.LENGTH_LONG).show()
+            
+            // Limpiamos el estado de edición y UI
+            limpiarEstadoEdicion()
+            
         } catch (e: Exception) {
             e.printStackTrace()
-            Toast.makeText(this, "Error al guardar el archivo: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun limpiarEstadoEdicion() {
+        archivoEdicionActual = null
+        etEntradaDiario.text.clear()
+        btnGuardarDiario.text = "Guardar mi Diario"
+        
+        // Ocultamos secciones de lectura previas
+        tvSubtituloHistorial.visibility = View.GONE
+        contenedorDinamicoDiario.removeAllViews()
     }
 
     private fun mostrarListaArchivos() {
@@ -168,6 +192,77 @@ class DiarioActivity : AppCompatActivity() {
                 setBackgroundColor(android.graphics.Color.parseColor("#F8FBFD"))
             }
 
+            // Contenedor para botones Editar y Eliminar
+            val layoutBotonesAccion = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 15, 0, 0) }
+            }
+
+            // BOTÓN EDITAR
+            val btnEditar = com.google.android.material.button.MaterialButton(this).apply {
+                text = "Editar"
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+                setTextColor(android.graphics.Color.WHITE)
+                cornerRadius = 25
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = 5 // mitad de los 10px de separación
+                }
+                setOnClickListener {
+                    try {
+                        archivoEdicionActual = archivo
+                        etEntradaDiario.setText(contenido)
+                        btnGuardarDiario.text = "Guardar cambios"
+                        
+                        // Scroll automático hacia arriba para que el usuario vea el EditText
+                        scrollViewDiario.smoothScrollTo(0, 0)
+                        
+                        // Limpiamos la vista de lectura para que no estorbe
+                        contenedorDinamicoDiario.removeAllViews()
+                        tvSubtituloHistorial.visibility = View.GONE
+                    } catch (e: Exception) {
+                        Toast.makeText(this@DiarioActivity, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+
+            // BOTÓN ELIMINAR
+            val btnEliminar = com.google.android.material.button.MaterialButton(this).apply {
+                text = "Eliminar"
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+                setTextColor(android.graphics.Color.WHITE)
+                cornerRadius = 25
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = 5 // mitad de los 10px de separación
+                }
+                setOnClickListener {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this@DiarioActivity, R.style.CustomAlertDialog)
+                        .setTitle("Confirmación")
+                        .setMessage("¿Esta seguro de querer eliminar la entrada? ¡No podra recuperarla!")
+                        .setPositiveButton("Si") { _, _ ->
+                            try {
+                                if (archivo.delete()) {
+                                    Toast.makeText(this@DiarioActivity, "Entrada eliminada", Toast.LENGTH_SHORT).show()
+                                    mostrarListaArchivos()
+                                } else {
+                                    throw Exception()
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(this@DiarioActivity, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .setNegativeButton("No") { _, _ ->
+                            // Regresa al menú del diario (ya estamos en él, solo cerramos el diálogo)
+                        }
+                        .show()
+                }
+            }
+
+            layoutBotonesAccion.addView(btnEditar)
+            layoutBotonesAccion.addView(btnEliminar)
+
             // Botón para regresar a la lista de archivos guardados
             val btnVolverALista = com.google.android.material.button.MaterialButton(this).apply {
                 text = "Volver a la lista de archivos"
@@ -189,6 +284,7 @@ class DiarioActivity : AppCompatActivity() {
             }
 
             contenedorDinamicoDiario.addView(tvContenido)
+            contenedorDinamicoDiario.addView(layoutBotonesAccion)
             contenedorDinamicoDiario.addView(btnVolverALista)
 
         } catch (e: Exception) {
