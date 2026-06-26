@@ -4,14 +4,18 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="20dp"
-    android:gravity="center_horizontal">
+    android:gravity="center_horizontal"
+    android:background="#D5E8F5">
 
     <TextView
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Registrar Nuevo Evento"
         android:textSize="22sp"
         android:textStyle="bold"
+        android:textColor="@android:color/black"
+        android:gravity="center"
+        android:textAlignment="center"
         android:layout_marginBottom="24dp"/>
 
     <EditText
@@ -20,7 +24,9 @@
         android:layout_height="wrap_content"
         android:hint="Fecha del Evento (Ej: 2026-06-11)"
         android:inputType="date"
-        android:layout_marginBottom="12dp"/>
+        android:layout_marginBottom="12dp"
+        android:textColorHint="#5396CF"
+        android:textColor="@android:color/black"/>
 
     <EditText
         android:id="@+id/etNombre"
@@ -28,7 +34,9 @@
         android:layout_height="wrap_content"
         android:hint="Nombre del Evento"
         android:inputType="text"
-        android:layout_marginBottom="12dp"/>
+        android:layout_marginBottom="12dp"
+        android:textColorHint="#5396CF"
+        android:textColor="@android:color/black"/>
 
     <EditText
         android:id="@+id/etHora"
@@ -36,7 +44,9 @@
         android:layout_height="wrap_content"
         android:hint="Hora del Evento (Ej: 14:30)"
         android:inputType="time"
-        android:layout_marginBottom="12dp"/>
+        android:layout_marginBottom="12dp"
+        android:textColorHint="#5396CF"
+        android:textColor="@android:color/black"/>
 
     <EditText
         android:id="@+id/etDescripcion"
@@ -44,14 +54,18 @@
         android:layout_height="wrap_content"
         android:hint="Descripción (Opcional)"
         android:inputType="text"
-        android:layout_marginBottom="24dp"/>
+        android:layout_marginBottom="24dp"
+        android:textColorHint="#5396CF"
+        android:textColor="@android:color/black"/>
 
     <Button
         android:id="@+id/btnGuardarEvento"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Guardar Evento:)"
-        android:layout_marginBottom="16dp"/>
+        android:text="Guardar Evento :)"
+        android:layout_marginBottom="16dp"
+        android:backgroundTint="#153F63"
+        android:textColor="#FFFFFF"/>
 
 
 

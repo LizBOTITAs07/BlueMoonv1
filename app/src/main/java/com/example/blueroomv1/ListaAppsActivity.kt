@@ -2,11 +2,11 @@ package com.example.blueroomv1
 
 import android.app.TimePickerDialog
 import android.os.Bundle
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,7 +58,7 @@ class ListaAppsActivity : AppCompatActivity() {
         // 2. ORDENADO: Ordenamos de mayor a menor tiempo de uso las apps que sí se pueden limitar
         val listaOrdenada = listaFiltrada.sortedByDescending { it.tiempoDeUso }
 
-        for (app in listaOrdenada) {
+        for ((index, app) in listaOrdenada.withIndex()) {
             val totalMinutos = app.tiempoDeUso / (1000 * 60)
             val horas = totalMinutos / 60
             val minutosRestantes = totalMinutos % 60
@@ -69,18 +69,24 @@ class ListaAppsActivity : AppCompatActivity() {
                 "${minutosRestantes} min"
             }
 
+            // Colores intercalados para los recuadros
+            val colorFondo = if (index % 2 == 0) "#5396CF" else "#2A7ABF"
+
             // Creamos un contenedor horizontal para agrupar los textos y el botón lado a lado
             val contenedorFila = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(15, 20, 15, 20)
+                setPadding(25, 30, 25, 30)
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-                // Añadimos una línea divisoria sutil inferior visualmente nativa
+                ).apply {
+                    setMargins(0, 10, 0, 10)
+                }
+                // Aplicamos el color de fondo intercalado y esquinas redondeadas para que parezca un "recuadro"
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.WHITE)
+                    setColor(android.graphics.Color.parseColor(colorFondo))
+                    cornerRadius = 20f
                 }
             }
 
@@ -88,14 +94,19 @@ class ListaAppsActivity : AppCompatActivity() {
             val tvAppFila = TextView(this).apply {
                 text = "• ${app.nombreApp}\n  Uso: $tiempoFormateado"
                 textSize = 16f
-                setTextColor(android.graphics.Color.BLACK)
+                setTextColor(android.graphics.Color.WHITE) // Blanco para contraste con fondo azul
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
             // Botón para asignar el temporizador (A la derecha)
-            val btnTemporizador = Button(this).apply {
+            val btnTemporizador = MaterialButton(this).apply {
                 text = "Límite"
                 textSize = 12f
+                // Estilo similar a DiarioActivity
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+                setTextColor(android.graphics.Color.WHITE)
+                cornerRadius = 25
+
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT

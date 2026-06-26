@@ -121,9 +121,9 @@ class EventosActivity : AppCompatActivity() {
                 ).apply {
                     setMargins(0, 10, 0, 15)
                 }
-                // Fondo gris sutil redondeado nativo para simular una tarjeta
+                // Fondo azul redondeado nativo para simular una tarjeta
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.parseColor("#F5F5F5"))
+                    setColor(android.graphics.Color.parseColor("#5396CF"))
                     cornerRadius = 12f
                 }
             }
@@ -149,7 +149,7 @@ class EventosActivity : AppCompatActivity() {
                 text = " ${evento.hora}"
                 textSize = 14f
 
-                setTextColor(android.graphics.Color.parseColor("#3F51B5")) // Azul temático
+                setTextColor(android.graphics.Color.parseColor("#153F63")) // Color del botón
             }
 
             layoutEncabezado.addView(tvNombre)
@@ -161,7 +161,7 @@ class EventosActivity : AppCompatActivity() {
                 val tvDescripcion = TextView(this).apply {
                     text = evento.descripcion
                     textSize = 14f
-                    setTextColor(android.graphics.Color.DKGRAY)
+                    setTextColor(android.graphics.Color.BLACK)
                     setPadding(0, 8, 0, 0)
                 }
                 layoutFila.addView(tvDescripcion)
