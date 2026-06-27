@@ -15,9 +15,11 @@ class ManejadorEventos(context: Context) {
         if (fecha.isEmpty() || evento.nombre.isEmpty() || evento.hora.isEmpty()) return false
 
         val archivoFecha = File(carpetaEventos, "$fecha.json")
-        val jsonArray = if (archivoFecha.exists()) {
+        val contenido = if (archivoFecha.exists()) archivoFecha.readText() else ""
+        
+        val jsonArray = if (contenido.isNotEmpty()) {
             try {
-                JSONArray(archivoFecha.readText())
+                JSONArray(contenido)
             } catch (e: Exception) {
                 JSONArray()
             }
@@ -51,8 +53,11 @@ class ManejadorEventos(context: Context) {
 
         if (!archivoFecha.exists()) return listaEventos
 
+        val contenido = archivoFecha.readText()
+        if (contenido.isEmpty()) return listaEventos
+
         try {
-            val jsonArray = JSONArray(archivoFecha.readText())
+            val jsonArray = JSONArray(contenido)
             for (i in 0 until jsonArray.length()) {
                 val jsonObjeto = jsonArray.getJSONObject(i)
                 val evento = Evento(
@@ -66,5 +71,78 @@ class ManejadorEventos(context: Context) {
             e.printStackTrace()
         }
         return listaEventos
+    }
+
+    /**
+     * NUEVO: Elimina un evento en una posición específica de una fecha.
+     */
+    fun eliminarEvento(fecha: String, posicion: Int): Boolean {
+        val archivoFecha = File(carpetaEventos, "$fecha.json")
+        if (!archivoFecha.exists()) return false
+
+        return try {
+            val jsonArray = JSONArray(archivoFecha.readText())
+            if (posicion < 0 || posicion >= jsonArray.length()) return false
+
+            val nuevoArray = JSONArray()
+            for (i in 0 until jsonArray.length()) {
+                if (i != posicion) {
+                    nuevoArray.put(jsonArray.get(i))
+                }
+            }
+
+            if (nuevoArray.length() == 0) {
+                archivoFecha.delete()
+            } else {
+                archivoFecha.writeText(nuevoArray.toString(2))
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    /**
+     * NUEVO: Actualiza un evento en una posición específica.
+     */
+    fun actualizarEvento(fecha: String, posicion: Int, nuevoEvento: Evento): Boolean {
+        val archivoFecha = File(carpetaEventos, "$fecha.json")
+        if (!archivoFecha.exists()) return false
+
+        return try {
+            val jsonArray = JSONArray(archivoFecha.readText())
+            if (posicion < 0 || posicion >= jsonArray.length()) return false
+
+            val jsonEvento = JSONObject().apply {
+                put("nombre", nuevoEvento.nombre)
+                put("descripcion", nuevoEvento.descripcion)
+                put("hora", nuevoEvento.hora)
+            }
+
+            jsonArray.put(posicion, jsonEvento)
+            archivoFecha.writeText(jsonArray.toString(2))
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    /**
+     * NUEVO: Lee todos los archivos JSON y devuelve un mapa de fecha a lista de eventos.
+     */
+    fun obtenerTodosLosEventos(): Map<String, List<Evento>> {
+        val mapaEventos = mutableMapOf<String, List<Evento>>()
+        val archivos = carpetaEventos.listFiles { _, name -> name.endsWith(".json") } ?: return mapaEventos
+
+        for (archivo in archivos) {
+            val fecha = archivo.nameWithoutExtension
+            val eventos = obtenerEventosPorFecha(fecha)
+            if (eventos.isNotEmpty()) {
+                mapaEventos[fecha] = eventos
+            }
+        }
+        return mapaEventos
     }
 }

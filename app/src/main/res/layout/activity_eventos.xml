@@ -8,6 +8,7 @@
     android:background="#D5E8F5">
 
     <TextView
+        android:id="@+id/tvTituloRegistro"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Registrar Nuevo Evento"
@@ -22,8 +23,10 @@
         android:id="@+id/etFecha"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Fecha del Evento (Ej: 2026-06-11)"
-        android:inputType="date"
+        android:hint="Fecha del Evento"
+        android:inputType="none"
+        android:focusable="false"
+        android:clickable="true"
         android:layout_marginBottom="12dp"
         android:textColorHint="#5396CF"
         android:textColor="@android:color/black"/>
@@ -42,8 +45,10 @@
         android:id="@+id/etHora"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Hora del Evento (Ej: 14:30)"
-        android:inputType="time"
+        android:hint="Hora del Evento"
+        android:inputType="none"
+        android:focusable="false"
+        android:clickable="true"
         android:layout_marginBottom="12dp"
         android:textColorHint="#5396CF"
         android:textColor="@android:color/black"/>
@@ -69,17 +74,8 @@
 
 
 
-    <TextView
-        android:id="@+id/tvTituloLista"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Eventos Programados para Hoy"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:layout_marginTop="24dp"
-        android:textColor="@android:color/black"/>
-
     <ScrollView
+        android:id="@+id/scrollViewEventos"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
