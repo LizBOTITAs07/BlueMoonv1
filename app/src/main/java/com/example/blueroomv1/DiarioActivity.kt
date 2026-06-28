@@ -30,10 +30,43 @@ class DiarioActivity : AppCompatActivity() {
     // Referencia para saber si estamos editando un archivo existente
     private var archivoEdicionActual: File? = null
 
+    private fun mostrarDialogoConfirmacion(onConfirm: () -> Unit) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+            .setTitle("Cambios sin guardar")
+            .setMessage("Hay cambios sin guardar, ¿Seguro que quiere continuar?")
+            .setPositiveButton("Si") { _, _ ->
+                onConfirm()
+            }
+            .setNegativeButton("No") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    override fun onBackPressed() {
+        // Obsoleto, pero mantenido para compatibilidad si es necesario.
+        // La lógica real ahora está en onBackPressedDispatcher en onCreate.
+        super.onBackPressed()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_diario)
+
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (archivoEdicionActual != null) {
+                    mostrarDialogoConfirmacion {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         etEntradaDiario = findViewById(R.id.etEntradaDiario)
         btnGuardarDiario = findViewById(R.id.btnGuardarDiario)
@@ -211,19 +244,29 @@ class DiarioActivity : AppCompatActivity() {
                     marginEnd = 5 // mitad de los 10px de separación
                 }
                 setOnClickListener {
-                    try {
-                        archivoEdicionActual = archivo
-                        etEntradaDiario.setText(contenido)
-                        btnGuardarDiario.text = "Guardar cambios"
-                        
-                        // Scroll automático hacia arriba para que el usuario vea el EditText
-                        scrollViewDiario.smoothScrollTo(0, 0)
-                        
-                        // Limpiamos la vista de lectura para que no estorbe
-                        contenedorDinamicoDiario.removeAllViews()
-                        tvSubtituloHistorial.visibility = View.GONE
-                    } catch (e: Exception) {
-                        Toast.makeText(this@DiarioActivity, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()
+                    val accionEditar = {
+                        try {
+                            archivoEdicionActual = archivo
+                            etEntradaDiario.setText(contenido)
+                            btnGuardarDiario.text = "Guardar cambios"
+
+                            // Scroll automático hacia arriba para que el usuario vea el EditText
+                            scrollViewDiario.smoothScrollTo(0, 0)
+
+                            // Limpiamos la vista de lectura para que no estorbe
+                            contenedorDinamicoDiario.removeAllViews()
+                            tvSubtituloHistorial.visibility = View.GONE
+                        } catch (e: Exception) {
+                            Toast.makeText(this@DiarioActivity, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    if (archivoEdicionActual != null) {
+                        mostrarDialogoConfirmacion {
+                            accionEditar()
+                        }
+                    } else {
+                        accionEditar()
                     }
                 }
             }

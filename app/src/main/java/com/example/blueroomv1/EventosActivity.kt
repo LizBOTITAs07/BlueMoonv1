@@ -37,9 +37,42 @@ class EventosActivity : AppCompatActivity() {
     private var posicionEdicionActual: Int = -1
     private var fechaEdicionOriginal: String = ""
 
+    private fun mostrarDialogoConfirmacion(onConfirm: () -> Unit) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+            .setTitle("Cambios sin guardar")
+            .setMessage("Hay cambios sin guardar, ¿Seguro que quiere continuar?")
+            .setPositiveButton("Si") { _, _ ->
+                onConfirm()
+            }
+            .setNegativeButton("No") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    override fun onBackPressed() {
+        // Obsoleto, pero mantenido para compatibilidad si es necesario.
+        // La lógica real ahora está en onBackPressedDispatcher en onCreate.
+        super.onBackPressed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_eventos)
+
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (posicionEdicionActual != -1) {
+                    mostrarDialogoConfirmacion {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         manejadorEventos = ManejadorEventos(this)
 
@@ -105,40 +138,116 @@ class EventosActivity : AppCompatActivity() {
 
             val nuevoEvento = Evento(nombre = nombreInput, descripcion = descripcionInput, hora = horaInput)
             
-            val exito: Boolean
-            if (posicionEdicionActual == -1) {
-                exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
+            // VERIFICAR DUPLICADOS
+            val listaEventosDia = manejadorEventos.obtenerEventosPorFecha(fechaInput)
+            val eventoDuplicado = listaEventosDia.findIndexed { index, evento ->
+                val esMismoEventoEnEdicion = posicionEdicionActual != -1 && 
+                                            fechaInput == fechaEdicionOriginal && 
+                                            index == posicionEdicionActual
+                
+                !esMismoEventoEnEdicion && evento.nombre.equals(nombreInput, ignoreCase = true)
+            }
+
+            if (eventoDuplicado != null) {
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+                    .setTitle("Evento duplicado")
+                    .setMessage("Ya existe el evento ${eventoDuplicado.second.nombre} creado para las ${eventoDuplicado.second.hora} ¿Seguro que desea crear otro evento?")
+                    .setPositiveButton("Si") { _, _ -> continuarValidacionesFecha(fechaInput, nuevoEvento) }
+                    .setNegativeButton("No") { _, _ -> btnGuardar.isEnabled = true }
+                    .show()
             } else {
-                // Si la fecha cambió durante la edición, movemos el evento
-                if (fechaInput != fechaEdicionOriginal) {
-                    manejadorEventos.eliminarEvento(fechaEdicionOriginal, posicionEdicionActual)
-                    exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
+                continuarValidacionesFecha(fechaInput, nuevoEvento)
+            }
+        }
+    }
+
+    /**
+     * Paso intermedio para validar la fecha antes de guardar.
+     */
+    private fun continuarValidacionesFecha(fechaInput: String, nuevoEvento: Evento) {
+        try {
+            val formato = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val fechaSeleccionada = formato.parse(fechaInput)
+            val hoy = formato.parse(formato.format(Date()))
+
+            if (fechaSeleccionada != null && hoy != null) {
+                if (fechaSeleccionada.before(hoy)) {
+                    // Caso 1: Fecha pasada
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+                        .setTitle("Fecha pasada")
+                        .setMessage("Esta fecha ya paso, ¿Estas seguro de querer guardarla? No se le mandara ninguna notificacion")
+                        .setPositiveButton("Si") { _, _ -> ejecutarGuardado(fechaInput, nuevoEvento) }
+                        .setNegativeButton("No") { _, _ -> btnGuardar.isEnabled = true }
+                        .show()
+                    return
                 } else {
-                    exito = manejadorEventos.actualizarEvento(fechaInput, posicionEdicionActual, nuevoEvento)
+                    val calUnAnio = Calendar.getInstance().apply { add(Calendar.YEAR, 1) }
+                    if (fechaSeleccionada.after(calUnAnio.time)) {
+                        // Caso 2: Fecha muy futura (> 1 año)
+                        val diffMilis = fechaSeleccionada.time - hoy.time
+                        val semanas = diffMilis / (1000 * 60 * 60 * 24 * 7)
+                        
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+                            .setTitle("Fecha lejana")
+                            .setMessage("Para esta fecha faltan $semanas semanas ¿Esta seguro de guardar el evento?")
+                            .setPositiveButton("Si") { _, _ -> ejecutarGuardado(fechaInput, nuevoEvento) }
+                            .setNegativeButton("No") { _, _ -> btnGuardar.isEnabled = true }
+                            .show()
+                        return
+                    }
                 }
             }
-
-            if (exito) {
-                programarAlarmaDeEvento(fechaInput, horaInput, nombreInput, descripcionInput)
-                val mensaje = if (posicionEdicionActual == -1) "¡Evento agregado y notificación programada!" else "Edición guardada con éxito"
-                Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
-
-                // REFRESH: Volvemos a pintar la lista completa
-                actualizarListaVisualDeEventos()
-
-                etNombre.text.clear()
-                etHora.text.clear()
-                etDescripcion.text.clear()
-                
-                posicionEdicionActual = -1
-                fechaEdicionOriginal = ""
-                btnGuardar.text = "Guardar Evento :)"
-                tvTituloRegistro.text = "Registrar Nuevo Evento"
-            } else {
-                Toast.makeText(this, "Error al procesar el evento", Toast.LENGTH_SHORT).show()
-            }
-            btnGuardar.isEnabled = true
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
+
+        // Si no entra en validaciones de fecha, guarda normal
+        ejecutarGuardado(fechaInput, nuevoEvento)
+    }
+
+    // Función auxiliar para encontrar índice y valor
+    private inline fun <T> Iterable<T>.findIndexed(predicate: (Int, T) -> Boolean): Pair<Int, T>? {
+        forEachIndexed { index, element ->
+            if (predicate(index, element)) return index to element
+        }
+        return null
+    }
+
+    /**
+     * Lógica central de guardado extraída para usarse desde los diálogos de confirmación.
+     */
+    private fun ejecutarGuardado(fechaInput: String, nuevoEvento: Evento) {
+        val exito: Boolean
+        if (posicionEdicionActual == -1) {
+            exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
+        } else {
+            if (fechaInput != fechaEdicionOriginal) {
+                manejadorEventos.eliminarEvento(fechaEdicionOriginal, posicionEdicionActual)
+                exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
+            } else {
+                exito = manejadorEventos.actualizarEvento(fechaInput, posicionEdicionActual, nuevoEvento)
+            }
+        }
+
+        if (exito) {
+            programarAlarmaDeEvento(fechaInput, nuevoEvento.hora, nuevoEvento.nombre, nuevoEvento.descripcion)
+            val mensaje = if (posicionEdicionActual == -1) "¡Evento agregado!" else "Edición guardada con éxito"
+            Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+
+            actualizarListaVisualDeEventos()
+
+            etNombre.text.clear()
+            etHora.text.clear()
+            etDescripcion.text.clear()
+            
+            posicionEdicionActual = -1
+            fechaEdicionOriginal = ""
+            btnGuardar.text = "Guardar Evento :)"
+            tvTituloRegistro.text = "Registrar Nuevo Evento"
+        } else {
+            Toast.makeText(this, "Error al procesar el evento", Toast.LENGTH_SHORT).show()
+        }
+        btnGuardar.isEnabled = true
     }
 
     /**
@@ -246,15 +355,25 @@ class EventosActivity : AppCompatActivity() {
                     cornerRadius = 25
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 5 }
                     setOnClickListener {
-                        posicionEdicionActual = index
-                        fechaEdicionOriginal = fecha
-                        etFecha.setText(fecha)
-                        etNombre.setText(evento.nombre)
-                        etHora.setText(evento.hora)
-                        etDescripcion.setText(evento.descripcion)
-                        btnGuardar.text = "Guardar cambios :D"
-                        tvTituloRegistro.text = "Editar evento"
-                        scrollViewEventos.smoothScrollTo(0, 0)
+                        val accionEditar = {
+                            posicionEdicionActual = index
+                            fechaEdicionOriginal = fecha
+                            etFecha.setText(fecha)
+                            etNombre.setText(evento.nombre)
+                            etHora.setText(evento.hora)
+                            etDescripcion.setText(evento.descripcion)
+                            btnGuardar.text = "Guardar cambios :D"
+                            tvTituloRegistro.text = "Editar evento"
+                            scrollViewEventos.smoothScrollTo(0, 0)
+                        }
+
+                        if (posicionEdicionActual != -1) {
+                            mostrarDialogoConfirmacion {
+                                accionEditar()
+                            }
+                        } else {
+                            accionEditar()
+                        }
                     }
                 }
 
