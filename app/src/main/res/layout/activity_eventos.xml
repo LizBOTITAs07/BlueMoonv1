@@ -1,85 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scrollViewEventos"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="20dp"
-    android:gravity="center_horizontal"
+    android:fillViewport="true"
     android:background="#D5E8F5">
 
-    <TextView
-        android:id="@+id/tvTituloRegistro"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Registrar Nuevo Evento"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="@android:color/black"
-        android:gravity="center"
-        android:textAlignment="center"
-        android:layout_marginBottom="24dp"/>
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:gravity="center_horizontal">
 
-    <EditText
-        android:id="@+id/etFecha"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Fecha del Evento"
-        android:inputType="none"
-        android:focusable="false"
-        android:clickable="true"
-        android:layout_marginBottom="12dp"
-        android:textColorHint="#5396CF"
-        android:textColor="@android:color/black"/>
+        <TextView
+            android:id="@+id/tvTituloRegistro"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Registrar Nuevo Evento"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black"
+            android:gravity="center"
+            android:textAlignment="center"
+            android:layout_marginBottom="24dp"/>
 
-    <EditText
-        android:id="@+id/etNombre"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Nombre del Evento"
-        android:inputType="text"
-        android:layout_marginBottom="12dp"
-        android:textColorHint="#5396CF"
-        android:textColor="@android:color/black"/>
+        <EditText
+            android:id="@+id/etFecha"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Fecha del Evento"
+            android:inputType="none"
+            android:focusable="false"
+            android:clickable="true"
+            android:layout_marginBottom="12dp"
+            android:textColorHint="#5396CF"
+            android:textColor="@android:color/black"/>
 
-    <EditText
-        android:id="@+id/etHora"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Hora del Evento"
-        android:inputType="none"
-        android:focusable="false"
-        android:clickable="true"
-        android:layout_marginBottom="12dp"
-        android:textColorHint="#5396CF"
-        android:textColor="@android:color/black"/>
+        <EditText
+            android:id="@+id/etNombre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Nombre del Evento"
+            android:inputType="text"
+            android:layout_marginBottom="12dp"
+            android:textColorHint="#5396CF"
+            android:textColor="@android:color/black"/>
 
-    <EditText
-        android:id="@+id/etDescripcion"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Descripción (Opcional)"
-        android:inputType="text"
-        android:layout_marginBottom="24dp"
-        android:textColorHint="#5396CF"
-        android:textColor="@android:color/black"/>
+        <EditText
+            android:id="@+id/etHora"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Hora del Evento"
+            android:inputType="none"
+            android:focusable="false"
+            android:clickable="true"
+            android:layout_marginBottom="12dp"
+            android:textColorHint="#5396CF"
+            android:textColor="@android:color/black"/>
 
-    <Button
-        android:id="@+id/btnGuardarEvento"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Guardar Evento :)"
-        android:layout_marginBottom="16dp"
-        android:backgroundTint="#153F63"
-        android:textColor="#FFFFFF"/>
+        <EditText
+            android:id="@+id/etDescripcion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Descripción (Opcional)"
+            android:inputType="text"
+            android:layout_marginBottom="24dp"
+            android:textColorHint="#5396CF"
+            android:textColor="@android:color/black"/>
 
+        <Button
+            android:id="@+id/btnGuardarEvento"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Guardar Evento :)"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="#153F63"
+            android:textColor="#FFFFFF"/>
 
+        <!-- MINI CALENDARIO -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardMiniCalendarioEventos"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="4dp"
+            app:cardBackgroundColor="#FFFFFF">
 
-    <ScrollView
-        android:id="@+id/scrollViewEventos"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="8dp">
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <com.kizitonwose.calendar.view.CalendarView
+                    android:id="@+id/miniCalendarViewEventos"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="4dp"
+                    app:cv_dayViewResource="@layout/calendar_day_layout_mini"
+                    app:cv_monthHeaderResource="@layout/calendar_header_layout_mini" />
+
+                <View
+                    android:id="@+id/miniCalendarOverlayEventos"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </FrameLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <Button
+            android:id="@+id/btnVerEventos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ver mis eventos"
+            android:backgroundTint="#153F63"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="16dp"/>
+
+        <TextView
+            android:id="@+id/tvSubtituloEventos"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lista de Eventos"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone"/>
 
         <LinearLayout
             android:id="@+id/contenedorListaEventos"
@@ -87,9 +137,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="4dp" />
-    </ScrollView>
 
-
-
-
-</LinearLayout>
+    </LinearLayout>
+</ScrollView>

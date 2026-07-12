@@ -8,7 +8,11 @@ import java.util.Calendar
 import java.util.Locale
 
 // Estructuras de datos para transferir al Frontend de forma limpia
-data class InfoDiaSemana(val nombreDiaYFecha: String, val horasUso: Double)
+data class InfoDiaSemana(
+    val nombreDiaYFecha: String,
+    val horasUso: Double,
+    val tiemposPorCategoria: Map<Int, Double>
+)
 data class AppUsada(val nombre: String, val minutos: Long)
 data class ReporteSemanalModelo(
     val promedioHorasDiarias: Double,
@@ -34,7 +38,8 @@ class AnalizadorSemanal(private val context: Context) {
         val fechasSemanaPasada = obtenerFechasSemanaPasada()
 
         var sumaTotalMilisegundos = 0L
-        val tiempoPorApp = mutableMapOf<String, Long>()
+        val tiempoPorPaquete = mutableMapOf<String, Long>()
+        val nombresReferencia = mutableMapOf<String, String>()
         val desgloseDias = mutableListOf<InfoDiaSemana>()
 
         val formatoEntrada = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -51,15 +56,26 @@ class AnalizadorSemanal(private val context: Context) {
             }
 
             var tiempoAcumuladoDelDia = 0L
+            val tiemposCategoriaDia = mutableMapOf<Int, Long>()
+
             try {
                 val jsonArray = JSONArray(archivoDia.readText())
                 for (i in 0 until jsonArray.length()) {
                     val obj = jsonArray.getJSONObject(i)
                     val nombreApp = obj.getString("nombreApp")
+                    val pkg = if (obj.has("packageName")) obj.getString("packageName") else nombreApp
                     val tiempo = obj.getLong("tiempoDeUso")
+                    val idCat = if (obj.has("idCategoria")) obj.getInt("idCategoria") else ClasificadorApps.CATEGORIA_OTROS
 
                     tiempoAcumuladoDelDia += tiempo
-                    tiempoPorApp[nombreApp] = (tiempoPorApp[nombreApp] ?: 0L) + tiempo
+                    tiemposCategoriaDia[idCat] = (tiemposCategoriaDia[idCat] ?: 0L) + tiempo
+                    
+                    // Acumulamos por paquete (ID inequívoco)
+                    tiempoPorPaquete[pkg] = (tiempoPorPaquete[pkg] ?: 0L) + tiempo
+                    // Guardamos el nombre como referencia por si no podemos obtenerlo del sistema después
+                    if (!nombresReferencia.containsKey(pkg) || !nombreApp.contains(".")) {
+                        nombresReferencia[pkg] = nombreApp
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -73,27 +89,50 @@ class AnalizadorSemanal(private val context: Context) {
             val nombreDiaFormateado = formatoSalidaVisual.format(objetoFecha).replaceFirstChar { it.uppercase() }
 
             val horasDelDia = tiempoAcumuladoDelDia.toDouble() / (1000.0 * 60.0 * 60.0)
-            desgloseDias.add(InfoDiaSemana(nombreDiaFormateado, horasDelDia))
+            
+            // Convertir el mapa de milisegundos por categoría a horas por categoría
+            val horasPorCategoria = tiemposCategoriaDia.mapValues { it.value.toDouble() / (1000.0 * 60.0 * 60.0) }
+            
+            desgloseDias.add(InfoDiaSemana(nombreDiaFormateado, horasDelDia, horasPorCategoria))
         }
 
         // Validación extra: Si no hay registro de aplicaciones, el reporte no es válido
-        if (tiempoPorApp.isEmpty()) return null
+        if (tiempoPorPaquete.isEmpty()) return null
 
         // Cálculo matemático del promedio basado estrictamente en los 7 días consecutivos
         val horasTotalesSemana = sumaTotalMilisegundos.toDouble() / (1000.0 * 60.0 * 60.0)
         val promedioDiario = horasTotalesSemana / 7.0
 
-        // Extraer el Top 5 de aplicaciones filtradas
-        val topApps = tiempoPorApp.entries
+        // Extraer el Top 5 de aplicaciones con nombres limpios y legibles
+        val topApps = tiempoPorPaquete.entries
             .sortedByDescending { it.value }
             .take(5)
-            .map { AppUscada -> AppUsada(AppUscada.key, AppUscada.value / (1000 * 60)) }
+            .map { entry -> 
+                val pkg = entry.key
+                
+                // Prioridad 1: Consultar al sistema el nombre real (Ahora con QUERY_ALL_PACKAGES funciona)
+                var nombreFinal = try {
+                    val info = context.packageManager.getApplicationInfo(pkg, 0)
+                    context.packageManager.getApplicationLabel(info).toString()
+                } catch (e: Exception) {
+                    // Prioridad 2: Usar el nombre guardado en el JSON si no parece un paquete
+                    val nombreRef = nombresReferencia[pkg] ?: ""
+                    if (nombreRef.isNotEmpty() && !nombreRef.contains(".")) {
+                        nombreRef
+                    } else {
+                        // Prioridad 3: Limpiar el nombre del paquete (ej: "com.android.chrome" -> "Chrome")
+                        pkg.split(".").last().replaceFirstChar { it.uppercase() }
+                    }
+                }
+                
+                AppUsada(nombreFinal, entry.value / (1000 * 60))
+            }
 
         return ReporteSemanalModelo(promedioDiario, desgloseDias, topApps)
     }
 
     /**
-     * Genera de forma exacta las 7 fechas consecutivas de la semana anterior (Lunes a Domingo)
+     * Genera las fechas para el reporte.
      */
     private fun obtenerFechasSemanaPasada(): List<String> {
         val listaFechas = mutableListOf<String>()
@@ -102,13 +141,10 @@ class AnalizadorSemanal(private val context: Context) {
 
         // Mover el calendario a la semana pasada
         cal.add(Calendar.WEEK_OF_YEAR, -1)
-        // Forzar a que inicie en el Lunes de esa semana
         cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-
-        // Iterar consecutivamente del 1 al 7 para añadir Lunes, Martes, Miércoles, Jueves, Viernes, Sábado y Domingo
         for (i in 1..7) {
             listaFechas.add(formato.format(cal.time))
-            cal.add(Calendar.DAY_OF_MONTH, 1) // Avanza exactamente 1 día por vuelta
+            cal.add(Calendar.DAY_OF_MONTH, 1)
         }
         return listaFechas
     }

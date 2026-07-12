@@ -63,6 +63,8 @@ class ListaAppsActivity : AppCompatActivity() {
             val horas = totalMinutos / 60
             val minutosRestantes = totalMinutos % 60
 
+            val nombreAMostrar = obtenerNombreLegible(app)
+
             val tiempoFormateado = if (horas > 0) {
                 "${horas}h ${minutosRestantes}m"
             } else {
@@ -72,7 +74,7 @@ class ListaAppsActivity : AppCompatActivity() {
             // Colores intercalados para los recuadros
             val colorFondo = if (index % 2 == 0) "#5396CF" else "#2A7ABF"
 
-            // Creamos un contenedor horizontal para agrupar los textos y el botón lado a lado
+            // Contenedor horizontal para agrupar los textos y el botón lado a lado
             val contenedorFila = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(25, 30, 25, 30)
@@ -90,15 +92,15 @@ class ListaAppsActivity : AppCompatActivity() {
                 }
             }
 
-            // Información de la app (Texto a la izquierda)
+            // Información de la app
             val tvAppFila = TextView(this).apply {
-                text = "• ${app.nombreApp}\n  Uso: $tiempoFormateado"
+                text = "• $nombreAMostrar\n  Uso: $tiempoFormateado"
                 textSize = 16f
                 setTextColor(android.graphics.Color.WHITE) // Blanco para contraste con fondo azul
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
-            // Botón para asignar el temporizador (A la derecha)
+            // Botón para asignar el temporizador
             val btnTemporizador = MaterialButton(this).apply {
                 text = "Límite"
                 textSize = 12f
@@ -146,6 +148,24 @@ class ListaAppsActivity : AppCompatActivity() {
             contenedorFila.addView(tvAppFila)
             contenedorFila.addView(btnTemporizador)
             contenedorListaApps.addView(contenedorFila)
+        }
+    }
+    private fun obtenerNombreLegible(app: Aplicacion): String {
+        // Si el nombre guardado no parece un nombre de paquete (no tiene puntos o es distinto al packageName), lo usamos
+        if (!app.nombreApp.contains(".") || app.nombreApp != app.packageName) {
+            return app.nombreApp
+        }
+
+        // Si es un paquete, intentamos obtener el nombre real desde el sistema
+        return try {
+            val info = packageManager.getApplicationInfo(app.packageName, 0)
+            packageManager.getApplicationLabel(info).toString()
+        } catch (e: Exception) {
+            // Fallback: Limpieza manual del paquete (ej: com.whatsapp -> Whatsapp)
+            app.packageName.split(".")
+                .lastOrNull { it != "android" && it != "app" }
+                ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                ?: app.nombreApp
         }
     }
 }

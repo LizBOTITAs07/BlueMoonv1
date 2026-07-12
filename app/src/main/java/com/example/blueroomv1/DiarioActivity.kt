@@ -43,6 +43,103 @@ class DiarioActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun mostrarDialogoConflictoDiario(archivo: File, nuevoTexto: String) {
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 20, 40, 20)
+        }
+
+        val tvMensaje = TextView(this).apply {
+            text = "¿Que le gustaria hacer con este texto?"
+            textSize = 16f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(0, 0, 0, 30)
+            gravity = android.view.Gravity.CENTER
+        }
+        rootLayout.addView(tvMensaje)
+
+        // Fila superior: Borrar y Añadir
+        val layoutSuperior = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val btnBorrar = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Borrar"
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+            setTextColor(android.graphics.Color.WHITE)
+            cornerRadius = 25
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 10
+            }
+        }
+
+        val btnAnadir = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Añadir"
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+            setTextColor(android.graphics.Color.WHITE)
+            cornerRadius = 25
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        layoutSuperior.addView(btnBorrar)
+        layoutSuperior.addView(btnAnadir)
+        rootLayout.addView(layoutSuperior)
+
+        // Fila inferior: Sobreescribir (Ancho completo)
+        val btnSobreescribir = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Sobreescribir"
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#153F63"))
+            setTextColor(android.graphics.Color.WHITE)
+            cornerRadius = 25
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+        }
+        rootLayout.addView(btnSobreescribir)
+
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
+            .setTitle("Entrada existente")
+            .setView(rootLayout)
+            .create()
+
+        btnSobreescribir.setOnClickListener {
+            try {
+                archivo.writeText(nuevoTexto)
+                Toast.makeText(this, "Entrada sobreescrita con éxito", Toast.LENGTH_SHORT).show()
+                limpiarEstadoEdicion()
+                dialog.dismiss()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error al sobreescritir", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnAnadir.setOnClickListener {
+            try {
+                val textoPrevio = archivo.readText()
+                val textoFinal = if (textoPrevio.isNotEmpty()) "$textoPrevio\n\n$nuevoTexto" else nuevoTexto
+                archivo.writeText(textoFinal)
+                Toast.makeText(this, "Texto añadido a la entrada de hoy", Toast.LENGTH_SHORT).show()
+                limpiarEstadoEdicion()
+                dialog.dismiss()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error al añadir texto", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnBorrar.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
     override fun onBackPressed() {
         // Obsoleto, pero mantenido para compatibilidad si es necesario.
         // La lógica real ahora está en onBackPressedDispatcher en onCreate.
@@ -108,6 +205,11 @@ class DiarioActivity : AppCompatActivity() {
                 mostrarListaArchivos()
             }
         }
+
+        // AUTO-ACTIVAR LISTA SI VIENE DEL MENÚ
+        if (intent.getBooleanExtra("MOSTRAR_HISTORIAL", false)) {
+            mostrarListaArchivos()
+        }
     }
 
     private fun guardarTextoDelDia() {
@@ -119,28 +221,27 @@ class DiarioActivity : AppCompatActivity() {
         }
 
         try {
-            val archivoTxt: File
-            val mensajeExito: String
-
             if (archivoEdicionActual != null) {
-                // Estamos editando un archivo existente
-                archivoTxt = archivoEdicionActual!!
-                mensajeExito = "Cambios guardados con éxito"
+                // Estamos editando un archivo existente: guardamos cambios directamente
+                archivoEdicionActual!!.writeText(textoComentario)
+                Toast.makeText(this, "Cambios guardados con éxito", Toast.LENGTH_SHORT).show()
+                limpiarEstadoEdicion()
             } else {
-                // Es una nueva entrada (título por fecha)
+                // Es una nueva entrada
                 val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
                 val nombreArchivo = "${formatoFecha.format(Date())}.txt"
-                archivoTxt = File(directorioDiario, nombreArchivo)
-                mensajeExito = "Entrada guardada con éxito como: $nombreArchivo"
-            }
+                val archivoTxt = File(directorioDiario, nombreArchivo)
 
-            // Guardamos el contenido
-            archivoTxt.writeText(textoComentario)
-            Toast.makeText(this, mensajeExito, Toast.LENGTH_LONG).show()
-            
-            // Limpiamos el estado de edición y UI
-            limpiarEstadoEdicion()
-            
+                if (archivoTxt.exists()) {
+                    // CONFLICTO: Ya existe una nota hoy, mostramos el diálogo personalizado
+                    mostrarDialogoConflictoDiario(archivoTxt, textoComentario)
+                } else {
+                    // No existe, guardado normal
+                    archivoTxt.writeText(textoComentario)
+                    Toast.makeText(this, "Entrada guardada con éxito", Toast.LENGTH_LONG).show()
+                    limpiarEstadoEdicion()
+                }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             Toast.makeText(this, "Cambio no posible de hacer por el momento", Toast.LENGTH_SHORT).show()

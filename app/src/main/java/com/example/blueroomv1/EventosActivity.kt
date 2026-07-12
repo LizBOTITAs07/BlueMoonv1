@@ -10,22 +10,33 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.card.MaterialCardView
+import com.kizitonwose.calendar.core.CalendarDay
+import com.kizitonwose.calendar.core.CalendarMonth
+import com.kizitonwose.calendar.core.DayPosition
+import com.kizitonwose.calendar.core.OutDateStyle
+import com.kizitonwose.calendar.view.MonthDayBinder
+import com.kizitonwose.calendar.view.MonthHeaderFooterBinder
+import com.kizitonwose.calendar.view.ViewContainer
 import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.YearMonth
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-import com.example.blueroomv1.R
-
 class EventosActivity : AppCompatActivity() {
 
     private lateinit var manejadorEventos: ManejadorEventos
+    private val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private lateinit var contenedorListaEventos: LinearLayout
     private lateinit var scrollViewEventos: android.widget.ScrollView
     private lateinit var etFecha: EditText
@@ -34,8 +45,22 @@ class EventosActivity : AppCompatActivity() {
     private lateinit var etDescripcion: EditText
     private lateinit var btnGuardar: Button
     private lateinit var tvTituloRegistro: TextView
+    private lateinit var btnVerEventos: Button
+    private lateinit var tvSubtituloEventos: TextView
+
     private var posicionEdicionActual: Int = -1
     private var fechaEdicionOriginal: String = ""
+    private var idEventoEdicionActual: Long = -1
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            Toast.makeText(this, "¡Permiso de notificaciones concedido!", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Las notificaciones están desactivadas. No recibirás recordatorios.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun mostrarDialogoConfirmacion(onConfirm: () -> Unit) {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.CustomAlertDialog)
@@ -48,12 +73,6 @@ class EventosActivity : AppCompatActivity() {
                 dialog.dismiss()
             }
             .show()
-    }
-
-    override fun onBackPressed() {
-        // Obsoleto, pero mantenido para compatibilidad si es necesario.
-        // La lógica real ahora está en onBackPressedDispatcher en onCreate.
-        super.onBackPressed()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,6 +95,12 @@ class EventosActivity : AppCompatActivity() {
 
         manejadorEventos = ManejadorEventos(this)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
         contenedorListaEventos = findViewById(R.id.contenedorListaEventos)
         scrollViewEventos = findViewById(R.id.scrollViewEventos)
         etFecha = findViewById(R.id.etFecha)
@@ -84,10 +109,91 @@ class EventosActivity : AppCompatActivity() {
         etDescripcion = findViewById(R.id.etDescripcion)
         btnGuardar = findViewById(R.id.btnGuardarEvento)
         tvTituloRegistro = findViewById(R.id.tvTituloRegistro)
+        btnVerEventos = findViewById(R.id.btnVerEventos)
+        tvSubtituloEventos = findViewById(R.id.tvSubtituloEventos)
+
+        // MANEJAR EDICIÓN DESDE CALENDARIO
+        if (intent.hasExtra("EDITAR_EVENTO_FECHA")) {
+            val fechaEdit = intent.getStringExtra("EDITAR_EVENTO_FECHA") ?: ""
+            val posEdit = intent.getIntExtra("EDITAR_EVENTO_POSICION", -1)
+            val nombreEdit = intent.getStringExtra("EDITAR_EVENTO_NOMBRE") ?: ""
+            val horaEdit = intent.getStringExtra("EDITAR_EVENTO_HORA") ?: ""
+            val descEdit = intent.getStringExtra("EDITAR_EVENTO_DESCRIPCION") ?: ""
+            val idEdit = intent.getLongExtra("EDITAR_EVENTO_ID", -1L)
+
+            if (posEdit != -1) {
+                posicionEdicionActual = posEdit
+                fechaEdicionOriginal = fechaEdit
+                idEventoEdicionActual = idEdit
+                etFecha.setText(fechaEdit)
+                etNombre.setText(nombreEdit)
+                etHora.setText(horaEdit)
+                etDescripcion.setText(descEdit)
+                btnGuardar.text = "Guardar cambios :D"
+                tvTituloRegistro.text = "Editar evento"
+            }
+        }
 
         val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val fechaHoy = formatoFecha.format(Date())
         etFecha.setText(fechaHoy)
+
+        // --- CONFIGURACIÓN MINI CALENDARIO ---
+        val miniCalendarOverlay = findViewById<View>(R.id.miniCalendarOverlayEventos)
+        val miniCalendarView = findViewById<com.kizitonwose.calendar.view.CalendarView>(R.id.miniCalendarViewEventos)
+
+        miniCalendarOverlay.setOnClickListener {
+            startActivity(Intent(this, CalendarioActivity::class.java))
+        }
+
+        miniCalendarView.outDateStyle = OutDateStyle.EndOfGrid
+
+        miniCalendarView.dayBinder = object : MonthDayBinder<DayViewContainer> {
+            override fun create(view: View) = DayViewContainer(view)
+            override fun bind(container: DayViewContainer, data: CalendarDay) {
+                container.textView.text = data.date.dayOfMonth.toString()
+                if (data.position == DayPosition.MonthDate) {
+                    container.textView.setTextColor(android.graphics.Color.BLACK)
+                    
+                    val dateString = data.date.format(formatter)
+                    if (manejadorEventos.obtenerEventosPorFecha(dateString).isNotEmpty()) {
+                        container.textView.setBackgroundResource(R.drawable.event_dot_indicator_mini)
+                        container.textView.setTextColor(android.graphics.Color.WHITE)
+                    } else {
+                        container.textView.background = null
+                    }
+                } else {
+                    container.textView.setTextColor(android.graphics.Color.GRAY)
+                    container.textView.background = null
+                }
+            }
+        }
+
+        miniCalendarView.monthHeaderBinder = object : MonthHeaderFooterBinder<MonthHeaderViewContainer> {
+            override fun create(view: View) = MonthHeaderViewContainer(view)
+            override fun bind(container: MonthHeaderViewContainer, data: CalendarMonth) {
+                val locale = Locale.getDefault()
+                val monthName = data.yearMonth.month.getDisplayName(TextStyle.FULL, locale)
+                container.textView.text = "${monthName.substring(0, 1).uppercase(locale)}${monthName.substring(1)} ${data.yearMonth.year}"
+            }
+        }
+
+        val currentMonth = YearMonth.now()
+        val startMonth = currentMonth.minusMonths(12)
+        val endMonth = currentMonth.plusMonths(12)
+        miniCalendarView.setup(startMonth, endMonth, DayOfWeek.SUNDAY)
+        miniCalendarView.scrollToMonth(currentMonth)
+
+        // BOTÓN VER EVENTOS (TOGGLE)
+        btnVerEventos.setOnClickListener {
+            if (tvSubtituloEventos.visibility == View.VISIBLE) {
+                tvSubtituloEventos.visibility = View.GONE
+                contenedorListaEventos.removeAllViews()
+            } else {
+                tvSubtituloEventos.visibility = View.VISIBLE
+                actualizarListaVisualDeEventos()
+            }
+        }
 
         // LISTENERS PARA SELECTORES (Reloj y Calendario)
         etFecha.setOnClickListener {
@@ -104,9 +210,6 @@ class EventosActivity : AppCompatActivity() {
                 etHora.setText(String.format(Locale.getDefault(), "%02d:%02d", hour, minute))
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
         }
-
-        // Carga automática inicial de todos los eventos
-        actualizarListaVisualDeEventos()
 
         btnGuardar.setOnClickListener {
             btnGuardar.isEnabled = false // Evitar clics múltiples durante el proceso
@@ -136,7 +239,11 @@ class EventosActivity : AppCompatActivity() {
                 }
             }
 
-            val nuevoEvento = Evento(nombre = nombreInput, descripcion = descripcionInput, hora = horaInput)
+            val nuevoEvento = if (posicionEdicionActual != -1 && idEventoEdicionActual != -1L) {
+                Evento(id = idEventoEdicionActual, nombre = nombreInput, descripcion = descripcionInput, hora = horaInput)
+            } else {
+                Evento(nombre = nombreInput, descripcion = descripcionInput, hora = horaInput)
+            }
             
             // VERIFICAR DUPLICADOS
             val listaEventosDia = manejadorEventos.obtenerEventosPorFecha(fechaInput)
@@ -161,9 +268,6 @@ class EventosActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Paso intermedio para validar la fecha antes de guardar.
-     */
     private fun continuarValidacionesFecha(fechaInput: String, nuevoEvento: Evento) {
         try {
             val formato = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -201,11 +305,9 @@ class EventosActivity : AppCompatActivity() {
             e.printStackTrace()
         }
 
-        // Si no entra en validaciones de fecha, guarda normal
         ejecutarGuardado(fechaInput, nuevoEvento)
     }
 
-    // Función auxiliar para encontrar índice y valor
     private inline fun <T> Iterable<T>.findIndexed(predicate: (Int, T) -> Boolean): Pair<Int, T>? {
         forEachIndexed { index, element ->
             if (predicate(index, element)) return index to element
@@ -213,14 +315,17 @@ class EventosActivity : AppCompatActivity() {
         return null
     }
 
-    /**
-     * Lógica central de guardado extraída para usarse desde los diálogos de confirmación.
-     */
     private fun ejecutarGuardado(fechaInput: String, nuevoEvento: Evento) {
         val exito: Boolean
         if (posicionEdicionActual == -1) {
             exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
         } else {
+            // Cancelamos la alarma anterior antes de actualizar o re-guardar
+            val listaAnterior = manejadorEventos.obtenerEventosPorFecha(fechaEdicionOriginal)
+            if (posicionEdicionActual in listaAnterior.indices) {
+                HelperAlarmas.cancelarAlarma(this, listaAnterior[posicionEdicionActual])
+            }
+
             if (fechaInput != fechaEdicionOriginal) {
                 manejadorEventos.eliminarEvento(fechaEdicionOriginal, posicionEdicionActual)
                 exito = manejadorEventos.guardarEvento(fechaInput, nuevoEvento)
@@ -230,9 +335,14 @@ class EventosActivity : AppCompatActivity() {
         }
 
         if (exito) {
-            programarAlarmaDeEvento(fechaInput, nuevoEvento.hora, nuevoEvento.nombre, nuevoEvento.descripcion)
+            HelperAlarmas.programarAlarma(this, fechaInput, nuevoEvento)
             val mensaje = if (posicionEdicionActual == -1) "¡Evento agregado!" else "Edición guardada con éxito"
             Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+
+            if (intent.getBooleanExtra("ORIGEN_CALENDARIO", false)) {
+                finish()
+                return
+            }
 
             actualizarListaVisualDeEventos()
 
@@ -242,6 +352,7 @@ class EventosActivity : AppCompatActivity() {
             
             posicionEdicionActual = -1
             fechaEdicionOriginal = ""
+            idEventoEdicionActual = -1
             btnGuardar.text = "Guardar Evento :)"
             tvTituloRegistro.text = "Registrar Nuevo Evento"
         } else {
@@ -250,11 +361,10 @@ class EventosActivity : AppCompatActivity() {
         btnGuardar.isEnabled = true
     }
 
-    /**
-     * ACTUALIZADO: Lee todos los archivos y los muestra agrupados por fecha.
-     */
     private fun actualizarListaVisualDeEventos() {
         contenedorListaEventos.removeAllViews()
+        
+        if (tvSubtituloEventos.visibility == View.GONE) return
 
         val mapaEventos = manejadorEventos.obtenerTodosLosEventos()
 
@@ -270,7 +380,6 @@ class EventosActivity : AppCompatActivity() {
             return
         }
 
-        // Ordenamos las fechas de forma cronológica
         val fechasOrdenadas = mapaEventos.keys.sorted()
         val formatoFecha = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val fechaHoy = formatoFecha.format(Date())
@@ -278,7 +387,6 @@ class EventosActivity : AppCompatActivity() {
         for (fecha in fechasOrdenadas) {
             val listaEventos = mapaEventos[fecha] ?: continue
 
-            // Título de la sección de fecha
             val tvTituloFecha = TextView(this).apply {
                 text = if (fecha == fechaHoy) "Eventos programados para hoy:" else "Eventos programados para $fecha:"
                 textSize = 18f
@@ -289,7 +397,6 @@ class EventosActivity : AppCompatActivity() {
             contenedorListaEventos.addView(tvTituloFecha)
 
             listaEventos.forEachIndexed { index, evento ->
-                // Colores intercalados para los recuadros
                 val colorFondo = if (index % 2 == 0) "#5396CF" else "#2A7ABF"
 
                 val layoutFila = LinearLayout(this).apply {
@@ -358,6 +465,7 @@ class EventosActivity : AppCompatActivity() {
                         val accionEditar = {
                             posicionEdicionActual = index
                             fechaEdicionOriginal = fecha
+                            idEventoEdicionActual = evento.id
                             etFecha.setText(fecha)
                             etNombre.setText(evento.nombre)
                             etHora.setText(evento.hora)
@@ -388,6 +496,9 @@ class EventosActivity : AppCompatActivity() {
                             .setTitle("Confirmación")
                             .setMessage("¿Esta seguro de querer eliminar el evento? ¡No podra recuperarlo!")
                             .setPositiveButton("Si") { _, _ ->
+                                // Cancelamos la alarma antes de borrar el registro
+                                HelperAlarmas.cancelarAlarma(this@EventosActivity, evento)
+                                
                                 if (manejadorEventos.eliminarEvento(fecha, index)) {
                                     Toast.makeText(this@EventosActivity, "Evento eliminado", Toast.LENGTH_SHORT).show()
                                     actualizarListaVisualDeEventos()
@@ -408,47 +519,11 @@ class EventosActivity : AppCompatActivity() {
         }
     }
 
-    @androidx.annotation.RequiresPermission(android.Manifest.permission.SCHEDULE_EXACT_ALARM, conditional = true)
-    private fun programarAlarmaDeEvento(fecha: String, hora: String, nombre: String, descripcion: String) {
-        try {
-            val formatoCompleto = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-            val fechaDestino: Date? = formatoCompleto.parse("$fecha $hora")
+    class DayViewContainer(view: View) : ViewContainer(view) {
+        val textView = view.findViewById<TextView>(R.id.calendarDayText)
+    }
 
-            if (fechaDestino != null) {
-                val tiempoMilisegundos = fechaDestino.time
-
-                if (tiempoMilisegundos < System.currentTimeMillis()) {
-                    return
-                }
-
-                val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-                val intent = Intent(this, ReceptorNotificacionEvento::class.java).apply {
-                    putExtra("NOMBRE_EVENTO", nombre)
-                    putExtra("DESCRIPCION_EVENTO", descripcion)
-                }
-
-                val idUnicoInt = (tiempoMilisegundos % Int.MAX_VALUE).toInt()
-
-                val pendingIntent = PendingIntent.getBroadcast(
-                    this,
-                    idUnicoInt,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                    return
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tiempoMilisegundos, pendingIntent)
-                } else {
-                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, tiempoMilisegundos, pendingIntent)
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    class MonthHeaderViewContainer(view: View) : ViewContainer(view) {
+        val textView = view.findViewById<TextView>(R.id.headerText)
     }
 }

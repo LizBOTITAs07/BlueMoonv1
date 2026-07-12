@@ -28,6 +28,7 @@ class ManejadorEventos(context: Context) {
         }
 
         val jsonEvento = JSONObject().apply {
+            put("id", evento.id)
             put("nombre", evento.nombre)
             put("descripcion", evento.descripcion)
             put("hora", evento.hora)
@@ -60,10 +61,13 @@ class ManejadorEventos(context: Context) {
             val jsonArray = JSONArray(contenido)
             for (i in 0 until jsonArray.length()) {
                 val jsonObjeto = jsonArray.getJSONObject(i)
+                val nombre = jsonObjeto.getString("nombre")
+                val hora = jsonObjeto.getString("hora")
                 val evento = Evento(
-                    nombre = jsonObjeto.getString("nombre"),
+                    id = if (jsonObjeto.has("id")) jsonObjeto.getLong("id") else (nombre + hora).hashCode().toLong(),
+                    nombre = nombre,
                     descripcion = if (jsonObjeto.has("descripcion")) jsonObjeto.getString("descripcion") else "",
-                    hora = jsonObjeto.getString("hora")
+                    hora = hora
                 )
                 listaEventos.add(evento)
             }
@@ -115,6 +119,7 @@ class ManejadorEventos(context: Context) {
             if (posicion < 0 || posicion >= jsonArray.length()) return false
 
             val jsonEvento = JSONObject().apply {
+                put("id", nuevoEvento.id)
                 put("nombre", nuevoEvento.nombre)
                 put("descripcion", nuevoEvento.descripcion)
                 put("hora", nuevoEvento.hora)

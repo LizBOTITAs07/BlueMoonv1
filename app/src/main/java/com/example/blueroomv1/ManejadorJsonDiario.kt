@@ -37,6 +37,7 @@ class ManejadorJsonDiario(private val context: Context) {
         for (app in listaApps) {
             val jsonApp = JSONObject().apply {
                 put("nombreApp", app.nombreApp)
+                put("packageName", app.packageName)
                 put("tiempoDeUso", app.tiempoDeUso)
                 put("idCategoria", app.idCategoria)
             }
