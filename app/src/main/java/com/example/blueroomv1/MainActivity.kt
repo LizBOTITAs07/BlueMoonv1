@@ -18,6 +18,8 @@ import android.media.MediaPlayer
 import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
+import android.text.SpannableString
+import android.text.style.RelativeSizeSpan
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import com.google.android.material.card.MaterialCardView
@@ -376,7 +378,20 @@ class MainActivity : AppCompatActivity() {
         pieChart.holeRadius = 50f
         pieChart.data = data
         pieChart.description.isEnabled = false
-        pieChart.centerText = "Uso Diario"
+
+        // Cálculo del tiempo total para el texto central
+        val totalHorasFloat = (tiempoRedes + tiempoEntretenimiento + tiempoProductividad + tiempoOtros) / 3600000f
+        val totalMinutosInt = Math.round(totalHorasFloat * 60)
+        val h = totalMinutosInt / 60
+        val m = totalMinutosInt % 60
+        val textoTiempo = if (h > 0 && m > 0) "${h}Hrs ${m}Min" else if (h > 0) "${h}Hrs" else "${m}Min"
+
+        val fullText = "Uso Diario\n$textoTiempo"
+        val spannable = SpannableString(fullText)
+        // El texto "Uso Diario" tiene 10 caracteres, el \n es el 11, luego sigue el tiempo
+        spannable.setSpan(RelativeSizeSpan(0.7f), 11, fullText.length, 0)
+
+        pieChart.centerText = spannable
         pieChart.setCenterTextTypeface(customTypeface)
         pieChart.setCenterTextSize(18f)
         pieChart.animateY(1000)

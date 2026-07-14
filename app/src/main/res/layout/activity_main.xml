@@ -117,10 +117,11 @@
                 android:layout_margin="5dp"
                 android:layout_weight="1"
                 android:backgroundTint="#FFFFFF"
-                android:text="Diario"
-                android:textAllCaps="false"
-                android:textColor="#000000"
-                android:textSize="13dp"
+                app:icon="@drawable/diario"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="70dp"
+                app:iconTint="@null"
                 app:cornerRadius="0dp" />
 
             <androidx.constraintlayout.widget.ConstraintLayout
@@ -187,10 +188,11 @@
                 android:layout_margin="5dp"
                 android:layout_weight="1"
                 android:backgroundTint="#FFFFFF"
-                android:text="Bloqueo"
-                android:textAllCaps="false"
-                android:textColor="#000000"
-                android:textSize="12dp"
+                app:icon="@drawable/candado"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="70dp"
+                app:iconTint="@null"
                 app:cornerRadius="0dp" />
 
         </LinearLayout>

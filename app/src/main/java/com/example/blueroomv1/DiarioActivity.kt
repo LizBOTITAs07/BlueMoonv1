@@ -284,7 +284,7 @@ class DiarioActivity : AppCompatActivity() {
 
         for (archivo in listaOrdenada) {
             val btnArchivoFila = com.google.android.material.button.MaterialButton(this).apply {
-                text = " ${archivo.name}"
+                text = " ${archivo.nameWithoutExtension}"
                 textSize = 14f
                 setPadding(20, 10, 20, 10)
                 // Estilo azul oscuro y texto blanco
@@ -311,7 +311,7 @@ class DiarioActivity : AppCompatActivity() {
 
     private fun leerContenidoArchivo(archivo: File) {
         contenedorDinamicoDiario.removeAllViews()
-        tvSubtituloHistorial.text = " Lectura: ${archivo.name}"
+        tvSubtituloHistorial.text = " Lectura: ${archivo.nameWithoutExtension}"
         tvSubtituloHistorial.setTextColor(android.graphics.Color.parseColor("#5396CF"))
 
         try {
