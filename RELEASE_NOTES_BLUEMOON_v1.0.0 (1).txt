@@ -1,0 +1,95 @@
+﻿===============================================================================
+                       RELEASE NOTES - BLUEMOON v1.0.0
+===============================================================================
+Nombre del Proyecto: BlueMoon
+Fecha de Lanzamiento: 4 de Agosto de 2026
+Version: 1.0.0
+Plataforma: Android (Min SDK 23 / Target SDK 34)
+===============================================================================
+
+-------------------------------------------------------------------------------
+1. RESUMEN EJECUTIVO
+-------------------------------------------------------------------------------
+BlueMoon es una aplicacion nativa de Android orientada al bienestar digital y la
+gestion del tiempo de uso del dispositivo. Esta version inicial proporciona
+herramientas para el monitoreo granular de aplicaciones, seguimiento mediante
+estadisticas diarias y semanales, configuracion de limites temporales y una
+seccion de diario personal.
+
+-------------------------------------------------------------------------------
+2. NUEVAS CARACTERISTICAS Y FUNCIONALIDADES
+-------------------------------------------------------------------------------
+[Monitoreo y Estadisticas de Uso]
+- Lectura de estadisticas de tiempo de uso en primer plano mediante el servicio
+  UsageStatsManager de Android.
+- Clasificacion automatica y categorizacion de aplicaciones en cuatro bloques:
+  Redes Sociales, Entretenimiento, Productividad y Otros.
+- Visualizacion en tiempo real de consumo diario y semanales consolidados.
+
+[Gestion de Persistencia y Reportes JSON]
+- Implementacion de almacenamiento no relacional local en memoria interna.
+- Generacion automatica de reportes diarios individuales (AAAA-MM-DD.json).
+- Algoritmo de fusion no destructivo de datos diarios para evitar sobreposicion
+  o perdida de estadisticas.
+- Generacion de archivos consolidados de metricas globales
+  (reporteDiario(AAAA-MM-DD).json).
+
+[Control de Tiempo y Temporizadores]
+- Modulo de configuracion de limites de tiempo de uso por paquete de aplicacion.
+- Reglas de exclusion automatica para la aplicacion propia y categorias no
+  restringibles.
+
+[Diario Personal Integrado]
+- Modulo de registro de diario para notas y pensamientos del usuario.
+- Interfaz dinamica con historial de entradas previas y opciones de guardado.
+
+[Interfaz de Usuario y Navegacion]
+- Incorporacion de navegacion mejorada con botones de retorno en encabezados
+  y soporte para la barra de navegacion del sistema.
+- Diseño adaptativo basado en componentes de Material Design.
+
+-------------------------------------------------------------------------------
+3. ARQUITECTURA Y ESPECIFICACIONES TECNICAS
+-------------------------------------------------------------------------------
+- Lenguaje: Kotlin
+- Componentes Principales:
+  * GestorUso: Consulta de la API UsageStatsManager del sistema operativo.
+  * ClasificadorApps: Resolucion de nombres e identificacion de categorias.
+  * ManejadorJsonDiario: Lectura, escritura y fusion de archivos JSON.
+  * GestorTemporizadores: Administracion de limites temporales.
+  * AnalizadorSemanal: Evaluacion de secuencias de 7 dias consecutivos.
+
+- Permisos del Sistema Requeridos:
+  * android.permission.PACKAGE_USAGE_STATS (Acceso especial de uso)
+  * android.permission.POST_NOTIFICATIONS (Notificaciones en Android 13+)
+  * android.permission.FOREGROUND_SERVICE (Servicios en segundo plano)
+
+-------------------------------------------------------------------------------
+4. DICCIONARIO DE ALMACENAMIENTO DE DATOS
+-------------------------------------------------------------------------------
+- Carpeta de almacenamiento: reportes_diarios/
+- Estructura de archivos:
+  * AAAA-MM-DD.json (Array de objetos con nombreApp, packageName, tiempoDeUso,
+    idCategoria)
+  * reporteDiario(AAAA-MM-DD).json (Objeto con fecha, totalAppsRegistradas,
+    tiempoTotalMilisegundos, promedioHorasPorApp)
+  * temporizadores.json (Objeto clave-valor con packageName y limite en ms)
+
+-------------------------------------------------------------------------------
+5. CORRECCIONES DE ERRORES Y OPTIMIZACIONES
+-------------------------------------------------------------------------------
+- Solucion al problema de sobreposicion y sobrescritura descontrolada de horas
+  de uso mediante la implementacion de un mapa fusor por packageName.
+- Optimizacion del procesamiento asincrono utilizando Kotlin Coroutines.
+- Prevencion de fugas de memoria con componentes Jetpack Lifecycle (ViewModel).
+
+-------------------------------------------------------------------------------
+6. REQUISITOS Y COMPATIBILIDAD
+-------------------------------------------------------------------------------
+- Sistema Operativo: Android 6.0 (API Nivel 23) o superior.
+- Configuracion requerida: Otorgar manualmente el permiso de acceso a uso desde
+  Ajustes -> Acceso a datos de uso.
+
+===============================================================================
+                         BlueMoon - Bienestar Digital
+===============================================================================
