@@ -59,7 +59,7 @@ podra leer los datos de uso ni emitir alertas de tiempo.
 -------------------------------------------------------------------------------
  Descargar el archivo APK desde la carpeta proporcionada
 Asegurarse de tener los permisos para instalar apps de fuentes no oficiales 
-Instalar la aplicaci¨®n y aceptar los permisos 
+Instalar la aplicaciÂ¨Â®n y aceptar los permisos 
 
 
 -------------------------------------------------------------------------------
